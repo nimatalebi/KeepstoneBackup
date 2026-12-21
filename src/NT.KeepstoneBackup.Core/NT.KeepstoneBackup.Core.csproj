@@ -19,6 +19,7 @@
     <PackageReference Include="MongoDB.Driver" />
     <PackageReference Include="SSH.NET" />
     <PackageReference Include="System.Management" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
