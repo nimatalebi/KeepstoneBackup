@@ -1,4 +1,5 @@
 using NT.KeepstoneBackup.Core;
+using NT.KeepstoneBackup.Core.Configuration;
 using NT.KeepstoneBackup.Core.Models;
 using NT.KeepstoneBackup.WinForms.Forms;
 using NT.KeepstoneBackup.WinForms.Infrastructure;
@@ -125,6 +126,7 @@ public class UiSmokeTests
         var ok = new BackupJob { Name = "Web site files", Schedule = { Kind = ScheduleKind.Daily }, Destinations = [new DestinationDefinition { Name = "NAS" }] };
         var failing = new BackupJob { Name = "SQL Server - accounting", Source = { Kind = SourceKind.SqlServer }, Destinations = [new DestinationDefinition { Name = "S3", Kind = DestinationKind.S3 }] };
         var disabled = new BackupJob { Name = "Old archive", Enabled = false };
+        JobGroups.Create([ok, failing], "Production");
         foreach (var job in new[] { ok, failing, disabled })
         {
             services.Jobs.Save(job);
@@ -163,6 +165,22 @@ public class UiSmokeTests
                 using var main = new MainForm(services) { ShowInTaskbar = false, Opacity = 0, Size = new Size(1280, 800), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };
                 main.Show();
                 var tabs = main.Controls.OfType<TabControl>().Single();
+                tabs.SelectedTab = tabs.TabPages["Jobs"];
+                var panel = tabs.SelectedTab!.Controls.OfType<Panel>().Single();
+                var list = panel.Controls.OfType<ListView>().Single();
+                var toolbar = panel.Controls.OfType<ToolStrip>().Single();
+                var header = list.Items.Cast<ListViewItem>().Single(row => row.Tag is Guid);
+                header.Selected = true;
+                Assert.Contains(toolbar.Items.Cast<ToolStripItem>(), item => item.Text == Localizer.T("Edit group") && item.Enabled);
+                var menu = toolbar.Items.OfType<ToolStripDropDownButton>().Single(item => item.Text == Localizer.T("Group"));
+                menu.ShowDropDown();
+                Assert.Contains(menu.DropDownItems.Cast<ToolStripItem>(), item => item.Text == Localizer.T("Retry failed"));
+                menu.HideDropDown();
+                header.Selected = false;
+                foreach (var row in list.Items.Cast<ListViewItem>().Where(r => r.Tag is BackupJob).Take(2))
+                    row.Selected = true;
+                Assert.Contains(toolbar.Items.Cast<ToolStripItem>(), item => item.Text == Localizer.T("Edit selected") && item.Enabled);
+                list.SelectedItems.Clear();
                 foreach (TabPage page in tabs.TabPages)
                 {
                     tabs.SelectedTab = page;
@@ -191,6 +209,81 @@ public class UiSmokeTests
             main.Close();
         });
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Groups_and_review_render(bool persian) => RunOnSta(() =>
+    {
+        Localizer.SetLanguage(persian);
+        try
+        {
+            var services = SeededServices();
+            var jobs = BatchJobs.Create(new BatchOptions
+            {
+                Kind = BatchKind.SqlServerDatabases, ConnectionString = "Server=localhost",
+                Items = [new("Orders", "Orders"), new("Reports", "Reports")]
+            }).ToList();
+            using var editor = new JobEditorForm(JobGroups.Defaults(jobs[0]), services.Destinations, jobs, jobs, true)
+                { ShowInTaskbar = false, Opacity = 0 };
+            editor.Show();
+            Capture(editor, $"group-{persian}");
+            using var review = new FieldReviewForm(jobs, JobGroups.Fields(jobs), [JobField.OnFailure], true, jobs[0], 15)
+                { ShowInTaskbar = false, Opacity = 0 };
+            review.Show();
+            Assert.Equal([JobField.OnFailure], review.Selected);
+            Capture(review, $"review-{persian}");
+            using var database = new DatabaseMembersForm(jobs) { ShowInTaskbar = false, Opacity = 0 };
+            database.Show();
+            Capture(database, $"members-{persian}");
+        }
+        finally { Localizer.SetLanguage(false); }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Review_applies_only_the_notification_change(bool groupMode) => RunOnSta(() =>
+    {
+        Localizer.SetLanguage(false);
+        var services = SeededServices();
+        var jobs = BatchJobs.Create(new BatchOptions
+        {
+            Kind = BatchKind.MongoDbDatabases,
+            ConnectionString = "mongodb://localhost:27017",
+            Destinations = [new DestinationDefinition { Name = "Google Drive", Kind = DestinationKind.GoogleDrive }],
+            Items = Enumerable.Range(1, 5).Select(i => new BatchItem($"db{i}", $"db{i}")).ToList()
+        });
+        using var editor = new JobEditorForm(groupMode ? JobGroups.Defaults(jobs[0]) : jobs[0],
+            services.Destinations, jobs, jobs, groupMode) { ShowInTaskbar = false, Opacity = 0 };
+        JobField[] reviewed = [];
+        using var timer = new System.Windows.Forms.Timer { Interval = 50 };
+        var ticks = 0;
+        editor.Shown += (_, _) =>
+        {
+            var tabs = editor.Controls.OfType<TabControl>().Single();
+            tabs.SelectedTab = tabs.TabPages["Notifications"];
+            var check = tabs.SelectedTab!.Controls.OfType<TableLayoutPanel>().Single().Controls
+                .OfType<CheckBox>().Single(c => c.Text == "On failure");
+            check.Checked = false;
+            timer.Tick += (_, _) =>
+            {
+                if (++ticks > 80) throw new TimeoutException("Review did not open.");
+                if (Application.OpenForms.OfType<FieldReviewForm>().FirstOrDefault() is not { } review) return;
+                timer.Stop();
+                reviewed = review.Selected;
+                review.AcceptButton!.PerformClick();
+            };
+            timer.Start();
+            editor.AcceptButton!.PerformClick();
+        };
+        Assert.Equal(DialogResult.OK, editor.ShowDialog());
+        Assert.Equal([JobField.OnFailure], reviewed);
+        Assert.Equal(5, editor.ResultJobs.Count);
+        Assert.All(editor.ResultJobs, job => Assert.False(job.Notifications.OnFailure));
+        Assert.All(jobs, job => Assert.True(job.Notifications.OnFailure));
+        Assert.Equal(jobs.Select(j => j.Schedule.TimeOfDay), editor.ResultJobs.Select(j => j.Schedule.TimeOfDay));
+    });
 
     [Fact]
     public void Job_editor_tabs_render()

@@ -32,13 +32,29 @@ public sealed class JobRepository(KeepstoneBackupDatabase database, ISecretProte
         return command.ExecuteScalar() is string json ? Deserialize(json) : null;
     }
 
-    public void Save(BackupJob job)
+    public void Save(BackupJob job) => SaveMany([job]);
+
+    public void SaveMany(IEnumerable<BackupJob> jobs, string? expectedVersion = null)
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
+        if (expectedVersion != null && Version(connection, transaction) != expectedVersion)
+            throw new InvalidOperationException("Jobs have changed. Refresh and try again.");
+
+        foreach (var job in jobs)
+            SaveOne(connection, transaction, job);
+
+        transaction.Commit();
+    }
+
+    private void SaveOne(Microsoft.Data.Sqlite.SqliteConnection connection,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction, BackupJob job)
     {
         var copy = KeepstoneBackupJson.Clone(job);
         SecretWalker.Transform(copy, protector.Protect);
 
-        using var connection = database.Open();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO jobs (id, name, enabled, definition, updated_at)
             VALUES ($id, $name, $enabled, $definition, $updated)
@@ -67,7 +83,14 @@ public sealed class JobRepository(KeepstoneBackupDatabase database, ISecretProte
     public string GetVersionStamp()
     {
         using var connection = database.Open();
+        return Version(connection, null);
+    }
+
+    private static string Version(Microsoft.Data.Sqlite.SqliteConnection connection,
+        Microsoft.Data.Sqlite.SqliteTransaction? transaction)
+    {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT COUNT(*) || '|' || IFNULL(MAX(updated_at), '') FROM jobs";
         return (string)command.ExecuteScalar()!;
     }

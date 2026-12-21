@@ -12,11 +12,11 @@ using NT.KeepstoneBackup.WinForms.Infrastructure;
 
 namespace NT.KeepstoneBackup.WinForms.Forms;
 
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     private readonly AppServices _services;
     private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
-    private readonly ListView _jobs = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Dock = DockStyle.Fill };
+    private readonly ListView _jobs = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = true, Dock = DockStyle.Fill };
     private readonly ListView _history = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Dock = DockStyle.Fill };
     private readonly TextBox _runLog = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, Font = new Font(FontFamily.GenericMonospace, 9) };
     private readonly ComboBox _historyFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
@@ -305,11 +305,26 @@ internal sealed class MainForm : Form
         _jobs.Columns.Add("Source", 100);
         _jobs.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(16));
         _jobs.ShowItemToolTips = true;
-        _jobs.DoubleClick += (_, _) => EditJob();
+        _jobs.DoubleClick += (_, _) => { if (SelectedGroup is Guid id) ToggleGroup(id); else EditJob(); };
+        _jobs.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left && _jobs.GetItemAt(e.X, e.Y) is { Tag: Guid id } row &&
+                e.X - row.Bounds.Left < LogicalToDeviceUnits(42)) ToggleGroup(id);
+        };
         _jobs.SelectedIndexChanged += (_, _) => UpdateJobActions();
         _jobs.KeyDown += (_, e) =>
         {
-            if (e.KeyCode == Keys.Enter)
+            if (e.Control && e.KeyCode == Keys.A)
+            {
+                foreach (ListViewItem row in _jobs.Items) row.Selected = row.Tag is BackupJob;
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Space && SelectedGroup is Guid id)
+            {
+                ToggleGroup(id);
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Enter)
             {
                 EditJob();
                 e.Handled = true;
@@ -349,7 +364,7 @@ internal sealed class MainForm : Form
 
         _jobSearch.TextChanged += (_, _) => RefreshJobs();
         var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4, 2, 4, 2), ImageScalingSize = new Size(16, 16) };
-        toolbar.Items.AddRange([newButton, _jobEdit, new ToolStripSeparator(), _jobRun, _jobPause, _jobCancel, new ToolStripSeparator(), _jobRestore, _jobMore]);
+        toolbar.Items.AddRange([newButton, _jobEdit, _groupMenu, new ToolStripSeparator(), _jobRun, _jobPause, _jobCancel, new ToolStripSeparator(), _jobRestore, _jobMore]);
         toolbar.Items.Add(new ToolStripButton(null, Glyphs.Icon(Glyphs.Refresh), (_, _) => RefreshJobs()) { Alignment = ToolStripItemAlignment.Right, ToolTipText = "Refresh (F5)", DisplayStyle = ToolStripItemDisplayStyle.Image, Text = "Refresh" });
         toolbar.Items.Add(new ToolStripControlHost(new Panel { Width = 4 }) { Alignment = ToolStripItemAlignment.Right });
         _jobSearch.Alignment = ToolStripItemAlignment.Right;
@@ -370,7 +385,17 @@ internal sealed class MainForm : Form
         _jobMenu.Items.Add("Duplicate", Glyphs.Icon(Glyphs.Copy), (_, _) => DuplicateJob());
         _jobMenu.Items.Add("Enable / Disable", Glyphs.Icon(Glyphs.Power), (_, _) => ToggleJob());
         _jobMenu.Items.Add("Delete", Glyphs.Icon(Glyphs.Delete, color: Color.Firebrick), (_, _) => DeleteJob());
-        _jobMenu.Opening += (_, e) => e.Cancel = SelectedJob is null;
+        _groupMenu.DropDownItems.Add("…");
+        _groupMenu.DropDownOpening += (_, _) => PopulateGroups(_groupMenu.DropDownItems);
+        var groupActions = new ToolStripMenuItem("Group");
+        _jobMenu.Items.Add(groupActions);
+        _jobMenu.Opening += (_, e) =>
+        {
+            e.Cancel = Targets.Count == 0;
+            foreach (ToolStripItem entry in _jobMenu.Items)
+                entry.Available = SelectedJob != null || entry == groupActions || entry == _jobMenu.Items[0] || entry == _jobMenu.Items[1];
+            PopulateGroups(groupActions.DropDownItems);
+        };
         _jobs.ContextMenuStrip = _jobMenu;
 
         BuildEmptyState();
@@ -405,7 +430,7 @@ internal sealed class MainForm : Form
         _emptyState.Controls.Add(layout);
     }
 
-    private BackupJob? SelectedJob => _jobs.SelectedItems.Count == 0 ? null : (BackupJob)_jobs.SelectedItems[0].Tag!;
+    private BackupJob? SelectedJob => _jobs.SelectedItems.Count == 1 ? _jobs.SelectedItems[0].Tag as BackupJob : null;
 
     private JobState StateOf(BackupJob job, BackupRun? last) =>
         JobStates.Of(job, last, _running.ContainsKey(job.Id) || last?.Status == RunStatus.Running, _services.Runs.IsPaused(job.Id));
@@ -416,8 +441,12 @@ internal sealed class MainForm : Form
         var job = SelectedJob;
         var state = job is null ? (JobState?)null : StateOf(job, _services.Runs.GetLast(job.Id));
         var running = state is JobState.Running or JobState.Paused;
-        _jobEdit.Enabled = _jobRestore.Enabled = _jobMore.Enabled = job is not null;
-        _jobRun.Enabled = job is not null && !running;
+        _jobRestore.Enabled = _jobMore.Enabled = job is not null;
+        var count = Targets.Count;
+        _jobEdit.Enabled = _groupMenu.Enabled = count > 0;
+        _jobEdit.Text = Localizer.T(SelectedGroup != null ? "Edit group" : count > 1 ? "Edit selected" : "Edit");
+        _jobRun.Text = Localizer.T(SelectedGroup != null ? "Run all" : count > 1 ? "Run selected" : "Run now");
+        _jobRun.Enabled = _jobEdit.Enabled && !running;
         _jobCancel.Enabled = running;
         _jobPause.Enabled = job is not null;
         _jobPause.Text = Localizer.T(state == JobState.Paused || (job is not null && _services.Runs.IsPaused(job.Id)) ? "Resume" : "Pause");
@@ -444,12 +473,14 @@ internal sealed class MainForm : Form
 
     private void RefreshJobs()
     {
-        var selectedId = SelectedJob?.Id;
+        var selection = _jobs.SelectedItems.Cast<ListViewItem>().Select(row => row.Tag is BackupJob j ? j.Id : (Guid)row.Tag!).ToHashSet();
+        _jobVersion = _services.Jobs.GetVersionStamp();
         var topIndex = _jobs.TopItem?.Index ?? 0;
         _jobList = _services.Jobs.GetAll().OrderBy(j => j.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var now = DateTimeOffset.UtcNow;
         var search = _jobSearch.Text.Trim();
         var shown = _jobList.Where(j => search.Length == 0
+                                        || j.Group?.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) == true
                                         || j.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
                                         || (j.Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false)
                                         || j.Destinations.Any(d => d.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
@@ -459,7 +490,8 @@ internal sealed class MainForm : Form
         (BackupJob Job, DateTimeOffset At)? nextRun = null;
         _jobs.BeginUpdate();
         _jobs.Items.Clear();
-        foreach (var job in _jobList)
+        var headers = new Dictionary<Guid, ListViewItem>();
+        foreach (var job in _jobList.OrderBy(j => j.Group == null).ThenBy(j => j.Group?.Name).ThenBy(j => j.GroupId).ThenBy(j => j.Group?.Position))
         {
             var last = _services.Runs.GetLast(job.Id);
             var state = StateOf(job, last);
@@ -484,6 +516,22 @@ internal sealed class MainForm : Form
                 continue;
             }
 
+            if (job.Group is { } group && search.Length == 0)
+            {
+                if (!headers.ContainsKey(group.Id))
+                {
+                    var arrow = _collapsed.Contains(group.Id) ? "▶" : "▼";
+                    var header = new ListViewItem(new[] { $"{arrow}  {group.Name}", "", "" })
+                    {
+                        Tag = group.Id, Selected = selection.Contains(group.Id), BackColor = SystemColors.Control,
+                        ForeColor = SystemColors.ControlText, ToolTipText = Localizer.T("Double-click to expand or collapse. Enter to edit.")
+                    };
+                    headers.Add(group.Id, header);
+                    _jobs.Items.Add(header);
+                }
+                if (_collapsed.Contains(group.Id)) continue;
+            }
+
             var status = Localizer.T(JobStates.Describe(state));
             if (_running.TryGetValue(job.Id, out var running))
             {
@@ -496,7 +544,7 @@ internal sealed class MainForm : Form
 
             var item = new ListViewItem(
             [
-                job.Name,
+                (job.Group == null ? "" : "     ") + job.Name + (job.Group?.Overrides.Count > 0 ? "  *" : ""),
                 status,
                 ScheduleCalculator.Describe(job.Schedule),
                 next is null ? "-" : TimeText.Relative(next.Value, now, Localizer.IsPersian),
@@ -508,7 +556,9 @@ internal sealed class MainForm : Form
                 Tag = job,
                 ImageKey = state.ToString(),
                 UseItemStyleForSubItems = false,
-                ToolTipText = last?.Message ?? job.Description ?? string.Empty,
+                ToolTipText = (job.Group?.Overrides.Count > 0 ? Localizer.T("Individual settings") + " • " +
+                    string.Join(", ", job.Group.Overrides.Select(FieldReviewForm.LabelFor)) + Environment.NewLine : "") +
+                    (last?.Message ?? job.Description ?? string.Empty),
             };
 
             item.SubItems[1].ForeColor = Glyphs.StateColor(state);
@@ -517,10 +567,19 @@ internal sealed class MainForm : Form
                 item.ForeColor = SystemColors.GrayText;
             }
 
-            item.Selected = job.Id == selectedId;
+            item.Selected = selection.Contains(job.Id);
             _jobs.Items.Add(item);
         }
 
+        foreach (var group in _jobList.Where(j => j.Group != null).GroupBy(j => j.Group!.Id))
+        {
+            if (!headers.TryGetValue(group.Key, out var header)) continue;
+            var failures = group.Count(j => states[j.Id] is JobState.Failed or JobState.Warning);
+            header.SubItems[1].Text = string.Join(" · ", group.GroupBy(j => states[j.Id]).Select(s => $"{s.Count()} {Localizer.T(JobStates.Describe(s.Key))}"));
+            header.SubItems[2].Text = Localizer.F("{0} jobs", group.Count());
+            if (failures > 0) header.SubItems[1].ForeColor = Glyphs.StateColor(JobState.Failed);
+            header.UseItemStyleForSubItems = false;
+        }
         _jobs.EndUpdate();
 
         // Keep the scroll position across the periodic refresh.
@@ -639,19 +698,14 @@ internal sealed class MainForm : Form
     /// <summary>Creates one job per website, database or folder with shared destination and schedule.</summary>
     private void NewBatch()
     {
+        var version = _jobVersion;
         using var wizard = new BatchSetupForm(_jobList, _services.Destinations);
         if (wizard.ShowDialog(this) != DialogResult.OK)
         {
             return;
         }
 
-        foreach (var job in wizard.Jobs)
-        {
-            _services.Jobs.Save(job);
-            _services.Audit.Add("job.create", job.Name, AuditDiff.Describe<BackupJob>(null, job));
-        }
-
-        RefreshJobs();
+        if (!CommitJobs(wizard.Jobs, version)) return;
         ShowNotice(Localizer.F("Created {0} job(s).", wizard.Jobs.Count));
     }
 
@@ -670,15 +724,17 @@ internal sealed class MainForm : Form
     {
         if (SelectedJob is not { } job)
         {
+            EditMany(Targets, SelectedGroup != null);
             return;
         }
 
+        var version = _jobVersion;
         using var editor = new JobEditorForm(job, _services.Destinations, _jobList);
         if (editor.ShowDialog(this) == DialogResult.OK)
         {
-            _services.Jobs.Save(editor.Job);
-            _services.Audit.Add("job.update", editor.Job.Name, AuditDiff.Describe(job, editor.Job));
-            RefreshJobs();
+            if (editor.Job.Group != null)
+                JobGroups.Track(editor.Job, JobGroups.Fields([editor.Job]).Where(f => JobGroups.Different(job, editor.Job, f)));
+            CommitJobs([editor.Job], version);
         }
     }
 
@@ -691,6 +747,7 @@ internal sealed class MainForm : Form
 
         var copy = KeepstoneBackupJson.Clone(job);
         copy.Id = Guid.NewGuid();
+        copy.Group = null;
         copy.Name = job.Name + " (copy)";
         copy.Enabled = false;
         foreach (var destination in copy.Destinations)
@@ -728,6 +785,11 @@ internal sealed class MainForm : Form
 
     private async void RunNow()
     {
+        if (SelectedJob == null)
+        {
+            await RunMany(Targets, false);
+            return;
+        }
         if (SelectedJob is not { } job)
         {
             return;
@@ -886,7 +948,9 @@ internal sealed class MainForm : Form
         // Rebuild the filter when the job list changes.
         var filterItems = new List<object> { "(All jobs)" };
         filterItems.AddRange(_jobList.Select(j => new JobFilterItem(j.Id, j.Name)));
-        if (_historyFilter.Items.Count != filterItems.Count)
+        filterItems.AddRange(_jobList.Where(j => j.Group != null).DistinctBy(j => j.GroupId)
+            .Select(j => new JobFilterItem(j.Group!.Id, Localizer.T("Group") + " · " + j.Group.Name)));
+        if (!_historyFilter.Items.Cast<object>().SequenceEqual(filterItems))
         {
             var previous = _historyFilter.SelectedItem;
             _historyFilter.Items.Clear();
@@ -900,7 +964,10 @@ internal sealed class MainForm : Form
 
         _history.BeginUpdate();
         _history.Items.Clear();
-        foreach (var run in _services.Runs.GetRecent(jobId, 500))
+        var members = jobId == null ? [] : _jobList.Where(j => j.GroupId == jobId).ToArray();
+        var recent = members.Length == 0 ? _services.Runs.GetRecent(jobId, 500)
+            : _services.Runs.GetRecentForJobs(members.Select(j => j.Id));
+        foreach (var run in recent)
         {
             var failure = run.Status is RunStatus.Failed or RunStatus.Interrupted or RunStatus.PartiallySucceeded or RunStatus.Cancelled;
             if ((_historyStatus.SelectedIndex == 1 && !failure) || (_historyStatus.SelectedIndex == 2 && run.Status != RunStatus.Succeeded))
@@ -1463,11 +1530,10 @@ internal sealed class MainForm : Form
                 return;
             }
 
+            var previous = _services.Jobs.GetAll().ToDictionary(j => j.Id);
+            _services.Jobs.SaveMany(package.Jobs);
             foreach (var job in package.Jobs)
-            {
-                _services.Audit.Add("config.import", job.Name, AuditDiff.Describe(_services.Jobs.Get(job.Id), job));
-                _services.Jobs.Save(job);
-            }
+                _services.Audit.Add("config.import", job.Name, AuditDiff.Describe(previous.GetValueOrDefault(job.Id), job));
 
             if (package.Settings is not null && Dialogs.Confirm(this, "The file also contains global settings (concurrency, staging folder, SMTP). Import them as well?"))
             {
@@ -1598,7 +1664,7 @@ internal sealed class MainForm : Form
             case Keys.Control | Keys.N:
                 NewFromGallery();
                 return true;
-            case Keys.Control | Keys.R when SelectedJob is not null:
+            case Keys.Control | Keys.R when Targets.Count > 0:
                 RunNow();
                 return true;
             case Keys.Control | Keys.D when SelectedJob is not null:

@@ -66,6 +66,19 @@ public sealed class RunRepository(KeepstoneBackupDatabase database)
         return runs;
     }
 
+    public IReadOnlyList<BackupRun> GetRecentForJobs(IEnumerable<Guid> ids, int limit = 500)
+    {
+        using var connection = database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM runs WHERE job_id IN (SELECT value FROM json_each($ids)) ORDER BY started_at DESC LIMIT $limit";
+        command.Parameters.AddWithValue("$ids", System.Text.Json.JsonSerializer.Serialize(ids));
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = command.ExecuteReader();
+        var runs = new List<BackupRun>();
+        while (reader.Read()) runs.Add(Read(reader));
+        return runs;
+    }
+
     public BackupRun? GetLast(Guid jobId) => GetRecent(jobId, 1).FirstOrDefault();
 
     /// <summary>Start time of the last successful run and of the first recorded run of a job.</summary>

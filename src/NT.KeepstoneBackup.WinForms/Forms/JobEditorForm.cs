@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using NT.KeepstoneBackup.Core;
+using NT.KeepstoneBackup.Core.Configuration;
 using NT.KeepstoneBackup.Core.Destinations;
 using NT.KeepstoneBackup.Core.Engine;
 using NT.KeepstoneBackup.Core.Models;
@@ -102,8 +103,18 @@ internal sealed class JobEditorForm : Form
     private readonly NumericUpDown _hookTimeout = Ui.Number(1, 86_400, 300);
     private readonly CheckBox _abortOnPre = new() { Text = "Fail the backup when the pre-command fails", AutoSize = true };
 
-    public JobEditorForm(BackupJob job, IDestinationFactory destinationFactory, IReadOnlyList<BackupJob>? otherJobs = null)
+    private readonly NumericUpDown _spacing = new() { Maximum = 1439, Width = 90, Anchor = AnchorStyles.Left };
+    private readonly IReadOnlyList<BackupJob>? _targets;
+    private readonly BackupJob? _baseline;
+    private readonly int _initialSpacing;
+    private readonly bool _groupMode;
+    public IReadOnlyList<BackupJob> ResultJobs { get; private set; } = [];
+
+    public JobEditorForm(BackupJob job, IDestinationFactory destinationFactory, IReadOnlyList<BackupJob>? otherJobs = null,
+        IReadOnlyList<BackupJob>? targets = null, bool groupMode = false)
     {
+        _targets = targets;
+        _groupMode = groupMode;
         Localizer.Attach(this);
         _destinationFactory = destinationFactory;
         Job = KeepstoneBackupJson.Clone(job);
@@ -146,6 +157,31 @@ internal sealed class JobEditorForm : Form
         CancelButton = cancel;
 
         LoadJob();
+        if (targets != null)
+        {
+            Text = groupMode ? Localizer.F("Edit group · {0}", targets[0].Group!.Name)
+                : Localizer.F("Edit {0} jobs", targets.Count);
+            ok.Text = "Review";
+            foreach (var key in new[] { "General", "Source", "Restore drill", "Hooks" })
+                tabs.TabPages.RemoveByKey(key);
+            if (JobGroups.Fields(targets).Contains(JobField.Connection))
+            {
+                var grid = Ui.Form();
+                var connection = job.Source.Kind == SourceKind.SqlServer ? _sqlConnection : _mongoConnection;
+                connection.UseSystemPasswordChar = true;
+                grid.Row("Connection string", connection);
+                grid.Fill();
+                tabs.TabPages.Add(Page("Connection", grid));
+            }
+            _initialSpacing = groupMode ? targets[0].Group!.StaggerMinutes :
+                targets.Count > 1 ? (1440 + (int)(targets[1].Schedule.TimeOfDay - job.Schedule.TimeOfDay).TotalMinutes) % 1440 : 0;
+            _spacing.Value = Math.Clamp(_initialSpacing, 0, 1439);
+            Controls.Add(new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8),
+                Text = groupMode ? Localizer.T("Group defaults · Individual overrides will be kept.")
+                    : Localizer.F("Showing values from {0}. Only checked fields will be applied after review.", job.Name) });
+            SaveJob();
+            _baseline = KeepstoneBackupJson.Clone(Job);
+        }
     }
 
     public BackupJob Job { get; }
@@ -199,7 +235,8 @@ internal sealed class JobEditorForm : Form
             }
 
             SaveJob();
-            if (Job.Processing.Encrypt && !Job.Processing.RecoveryInfoConfirmed &&
+            if ((_targets == null || JobGroups.Different(_baseline!, Job, JobField.Encryption)) &&
+                Job.Processing.Encrypt && !Job.Processing.RecoveryInfoConfirmed &&
                 !Dialogs.Confirm(this, "You have not confirmed that the encryption password / key file is stored in a safe place.\n\n" +
                                        "If it is lost, the backups can never be restored. Save anyway?"))
             {
@@ -207,7 +244,24 @@ internal sealed class JobEditorForm : Form
                 return;
             }
 
-            var errors = BackupJobRunner.GetValidationErrors(Job);
+            if (_targets != null)
+            {
+                var fields = JobGroups.Fields(_targets).ToList();
+                var changed = fields.Where(f => JobGroups.Different(_baseline!, Job, f) ||
+                    (f == JobField.Schedule && _initialSpacing != _spacing.Value)).ToHashSet();
+                using var review = new FieldReviewForm(_targets, fields, changed, _groupMode, Job, (int)_spacing.Value);
+                if (review.ShowDialog(this) != DialogResult.OK)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+                var copies = _targets.Select(KeepstoneBackupJson.Clone).ToList();
+                JobGroups.Apply(copies, Job, review.Selected, _groupMode, (int)_spacing.Value);
+                ResultJobs = copies;
+            }
+
+            var errors = _targets == null ? BackupJobRunner.GetValidationErrors(Job).ToList()
+                : ResultJobs.SelectMany(j => BackupJobRunner.GetValidationErrors(j).Select(x => $"{j.Name}: {x}")).Take(6).ToList();
             if (errors.Count > 0)
             {
                 ShowErrors(errors);
@@ -263,6 +317,7 @@ internal sealed class JobEditorForm : Form
         var grid = Ui.Form();
         grid.Row("Frequency", _scheduleKind);
         grid.Row("Time", _time);
+        if (_targets != null) grid.Row("Minutes between jobs", _spacing);
         grid.Row("Days", days);
         grid.Row("Cron expression", _cron);
         grid.Row(null, new Label

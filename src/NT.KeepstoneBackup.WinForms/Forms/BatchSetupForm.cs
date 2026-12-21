@@ -46,6 +46,8 @@ internal sealed class BatchSetupForm : Form
     private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(700, 0) };
     private readonly Button _create;
 
+    private readonly TextBox _groupName = new() { PlaceholderText = "Optional" };
+
     public BatchSetupForm(IEnumerable<BackupJob> existingJobs, IDestinationFactory factory)
     {
         Localizer.Attach(this);
@@ -108,6 +110,7 @@ internal sealed class BatchSetupForm : Form
         grid.Row("Confirm password", _passwordConfirm);
         grid.Row(null, _stored);
 
+        grid.Row("Group name", _groupName);
         grid.Row(null, Heading("Jobs that will be created"));
         _preview.Columns.Add("Job", 330);
         _preview.Columns.Add("Starts", 110);
@@ -255,6 +258,7 @@ internal sealed class BatchSetupForm : Form
 
     private BatchOptions Options() => new()
     {
+        GroupName = _groupName.Text,
         Kind = Kind,
         ConnectionString = _connection.Enabled ? _connection.Text.Trim() : null,
         Items = _items.CheckedItems.Cast<ItemView>().Select(v => v.Item).ToList(),

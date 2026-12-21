@@ -7,6 +7,9 @@ public sealed class BackupJob
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public JobGroup? Group { get; set; }
+    public Guid? GroupId => Group?.Id;
+
     public string Name { get; set; } = "New backup job";
 
     public string? Description { get; set; }

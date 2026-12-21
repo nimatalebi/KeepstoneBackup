@@ -30,6 +30,7 @@ public sealed record BatchItem(string Name, string Value);
 /// <summary>Everything the "several backups at once" wizard asks for.</summary>
 public sealed class BatchOptions
 {
+    public string? GroupName { get; set; }
     public BatchKind Kind { get; set; }
 
     public List<BatchItem> Items { get; set; } = [];
@@ -128,6 +129,9 @@ public static class BatchJobs
             jobs.Add(job);
         }
 
+        var name = string.IsNullOrWhiteSpace(options.GroupName)
+            ? $"{jobs[0].Name} • {DateTime.Now:yyyy-MM-dd HH:mm}" : options.GroupName;
+        JobGroups.Create(jobs, name, Math.Max(0, options.StaggerMinutes));
         return jobs;
     }
 
