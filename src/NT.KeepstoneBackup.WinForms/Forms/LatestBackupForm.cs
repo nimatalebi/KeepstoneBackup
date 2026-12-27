@@ -27,7 +27,7 @@ internal sealed class LatestBackupForm : Form
             _list.Items.Add(job.Name + "    ·    " + (date ?? Localizer.T("No backup")), selected.Any(s => s.Id == job.Id));
         }
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(4) };
-        _export = new Button { Text = "Save ZIP...", Width = 125, Height = 28 };
+        _export = new ActionButton { Emphasized = true, Text = "Save ZIP...", Width = 125, Height = 28 };
         _cancel = Ui.Button("Cancel", (_, _) => { if (_active != null) _active.Cancel(); else Close(); }, 95);
         var all = Ui.Button("Select all", (_, _) => SelectJobs(true), 110);
         var none = Ui.Button("Clear selection", (_, _) => SelectJobs(false), 125);

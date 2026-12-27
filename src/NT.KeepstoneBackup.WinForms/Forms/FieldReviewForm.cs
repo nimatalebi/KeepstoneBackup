@@ -18,8 +18,8 @@ internal sealed class FieldReviewForm : Form
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(625, 490);
         MinimumSize = new Size(490, 235);
-        var apply = new Button { Width = 145, Height = 32, Enabled = false, Text = "Apply", DialogResult = DialogResult.OK };
-        var cancel = new Button { Width = 100, Height = 32, Text = "Cancel", DialogResult = DialogResult.Cancel };
+        var apply = new ActionButton { Width = 145, Height = 32, Enabled = false, Text = "Apply", DialogResult = DialogResult.OK };
+        var cancel = new ActionButton { Width = 100, Height = 32, Text = "Cancel", DialogResult = DialogResult.Cancel };
         var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
         footer.Controls.AddRange([cancel, apply]);
         Controls.Add(_list);
@@ -50,7 +50,7 @@ internal sealed class FieldReviewForm : Form
         if (compact)
         {
             ClientSize = new Size(625, Math.Min(490, 170 + changed.Count * 24));
-            var showAll = new Button { Width = 175, Height = 32, Text = "Show all fields" };
+            var showAll = new ActionButton { Width = 175, Height = 32, Text = "Show all fields" };
             showAll.Click += (_, _) =>
             {
                 foreach (var field in _fields.Skip(changed.Count)) AddField(field);

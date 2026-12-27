@@ -56,7 +56,7 @@ internal sealed class AboutForm : Form
             using var form = new FeedbackForm();
             form.ShowDialog(this);
         }, 130);
-        var close = new Button { Text = "Close", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
+        var close = new ActionButton { Text = "Close", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
         grid.Row(null, Ui.Buttons(feedback, close));
         grid.Fill();
 

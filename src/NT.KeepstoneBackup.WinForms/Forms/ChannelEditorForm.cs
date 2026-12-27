@@ -22,8 +22,8 @@ internal sealed class ChannelEditorForm : Form
         _grid.SelectedObject = Channel;
         _grid.PropertyValueChanged += (_, _) => _guide.ShowGuide(NT.KeepstoneBackup.Core.Destinations.ChannelGuides.For(Channel.Kind));
         ClientSize = new Size(980, 560);
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
+        var ok = new ActionButton { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
 
         var grid = Ui.Form();
         grid.Row(null, _grid, height: 400);

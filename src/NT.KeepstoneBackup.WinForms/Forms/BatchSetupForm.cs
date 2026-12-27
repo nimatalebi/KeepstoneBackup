@@ -119,9 +119,9 @@ internal sealed class BatchSetupForm : Form
         grid.Row(null, _error);
         grid.Fill();
 
-        _create = new Button { Text = "Create jobs", Width = 150, Height = 30 };
+        _create = new ActionButton { Emphasized = true, Text = "Create jobs", Width = 150, Height = 30 };
         _create.Click += (_, _) => CreateJobs();
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 30 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 30 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 46, Padding = new Padding(8) };
         ManagerStyle.FormGrid(grid);
         ManagerStyle.Style(_create, true);

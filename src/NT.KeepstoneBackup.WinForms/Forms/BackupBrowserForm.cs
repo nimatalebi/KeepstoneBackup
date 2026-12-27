@@ -32,8 +32,8 @@ internal sealed class BackupBrowserForm : Form
         _results.ItemChecked += (_, e) => OnResultChecked(e.Item);
         _search.TextChanged += (_, _) => ApplySearch();
 
-        var ok = new Button { Text = "Restore selected", DialogResult = DialogResult.OK, Width = 140, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
+        var ok = new ActionButton { Text = "Restore selected", DialogResult = DialogResult.OK, Width = 140, Height = 28 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
         var host = new Panel { Dock = DockStyle.Fill };
         host.Controls.Add(_tree);
         host.Controls.Add(_results);

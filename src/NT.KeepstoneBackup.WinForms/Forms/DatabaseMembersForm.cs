@@ -32,7 +32,7 @@ internal sealed class DatabaseMembersForm : Form
         foreach (var job in members) _names.Items.Add(Database(job)!, true);
         _refresh = Ui.Button("Refresh databases", async (_, _) => await LoadNames(), 175);
         _save = Ui.Button("Save", (_, _) => Apply(), 100);
-        var cancel = new Button { DialogResult = DialogResult.Cancel, Text = "Cancel", Width = 100, Height = 28 };
+        var cancel = new ActionButton { DialogResult = DialogResult.Cancel, Text = "Cancel", Width = 100, Height = 28 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 45 };
         buttons.Controls.AddRange([_refresh, _save, cancel]);
         Controls.Add(_names);

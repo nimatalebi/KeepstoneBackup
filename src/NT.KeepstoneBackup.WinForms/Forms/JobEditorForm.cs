@@ -158,8 +158,8 @@ internal sealed class JobEditorForm : Form
         tabs.SizeMode = TabSizeMode.Fixed;
         tabs.ItemSize = new Size(0, 1);
         tabs.Multiline = true;
-        var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
+        var ok = new ActionButton { Text = "Save", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(10), BackColor = Canvas };
         Style(ok, true);
         Style(cancel);
@@ -217,7 +217,7 @@ internal sealed class JobEditorForm : Form
                 });
                 y += 28;
             }
-            var link = new Button
+            var link = new ActionButton
             {
                 Bounds = new Rectangle(9, y, 166, 39), Text = Localizer.T(page.Name),
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(9, 0, 9, 0), UseMnemonic = false,
@@ -373,7 +373,7 @@ internal sealed class JobEditorForm : Form
         var shortcuts = new Dictionary<string, Button>();
         foreach (var key in new[] { "Source", "Destinations", "Schedule" })
         {
-            var shortcut = new Button { TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 10, 0),
+            var shortcut = new ActionButton { TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 10, 0),
                 AutoEllipsis = true, UseMnemonic = false };
             Style(shortcut);
             shortcut.BackColor = Canvas;
@@ -1222,8 +1222,8 @@ internal sealed class DatabasePickerForm : Form
             _list.Items.Add(name, selected.Contains(name, StringComparer.OrdinalIgnoreCase));
         }
 
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
+        var ok = new ActionButton { Text = "OK", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(10), BackColor = Canvas };
         Style(ok, true);
         Style(cancel);

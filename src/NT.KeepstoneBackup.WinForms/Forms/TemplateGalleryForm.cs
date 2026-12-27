@@ -68,11 +68,11 @@ internal sealed class TemplateGalleryForm : Form
         }
 
         // Bottom: empty job, use template, cancel.
-        _use = new Button { Text = "Use template", Width = 150, Height = 32, Enabled = false };
+        _use = new ActionButton { Emphasized = true, Text = "Use template", Width = 150, Height = 32, Enabled = false };
         _use.Click += (_, _) => Finish(GalleryChoice.Template);
-        var blank = new Button { Text = "Empty job", Width = 120, Height = 32 };
+        var blank = new ActionButton { Text = "Empty job", Width = 120, Height = 32 };
         blank.Click += (_, _) => Finish(GalleryChoice.Blank);
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 100, Height = 32 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 100, Height = 32 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 52, Padding = new Padding(12, 10, 12, 8) };
         buttons.Controls.AddRange([cancel, _use, blank]);
 
@@ -115,7 +115,9 @@ internal sealed class TemplateGalleryForm : Form
             Margin = new Padding(0, 0, 0, 4),
         };
         button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.CheckedBackColor = SystemColors.ControlLight;
+        button.FlatAppearance.CheckedBackColor = ManagerStyle.Tint;
+        button.FlatAppearance.MouseOverBackColor = ManagerStyle.Canvas;
+        button.ForeColor = ManagerStyle.Ink;
         button.CheckedChanged += (_, _) =>
         {
             if (button.Checked)

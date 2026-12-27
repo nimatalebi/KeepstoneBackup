@@ -70,7 +70,12 @@ internal static class Ui
 
     public static Button Button(string text, EventHandler onClick, int width = 110)
     {
-        var button = new Button { Text = text, Width = width, Height = 28 };
+        var button = new ActionButton
+        {
+            Text = text, Width = width, Height = 30,
+            Emphasized = text is "Save" or "Restore" or "Save settings" or "Create a backup job" or "Decrypt",
+            Destructive = text is "Remove" or "Uninstall" or "Delete",
+        };
         button.Click += onClick;
         return button;
     }

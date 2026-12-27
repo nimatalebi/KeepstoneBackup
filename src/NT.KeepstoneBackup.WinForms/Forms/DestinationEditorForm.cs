@@ -84,8 +84,8 @@ internal sealed class DestinationEditorForm : Form
         _test = Ui.Button("Test connection", OnTest, 130);
         _googleSignIn = Ui.Button("Sign in...", OnSignIn, 170);
         _browseKey = Ui.Button("Choose key file...", OnBrowseKey, 150);
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
+        var ok = new ActionButton { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
 
         var grid = Ui.Form();
         grid.Row("Name", _name);

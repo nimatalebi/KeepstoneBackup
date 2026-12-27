@@ -354,7 +354,7 @@ internal sealed partial class MainForm : Form
         });
         _templateMenu.Items.Add(new ToolStripMenuItem("Empty job", Glyphs.Icon(Glyphs.Edit), (_, _) => NewJob()));
 
-        var newButton = new ToolStripSplitButton("New", Glyphs.Icon(Glyphs.Add)) { ToolTipText = "New backup job (Ctrl+N)", DropDown = _templateMenu };
+        var newButton = new ToolStripSplitButton("New", Glyphs.Icon(Glyphs.Add, color: Color.White)) { ToolTipText = "New backup job (Ctrl+N)", DropDown = _templateMenu };
         newButton.ButtonClick += (_, _) => NewFromGallery();
 
         _jobEdit = ToolButton("Edit", Glyphs.Edit, EditJob, "Edit the selected job (Enter)");
@@ -373,7 +373,7 @@ internal sealed partial class MainForm : Form
         _jobMore.DropDownItems.Add("Delete", Glyphs.Icon(Glyphs.Delete, color: Color.Firebrick), (_, _) => DeleteJob());
 
         _jobSearch.TextChanged += (_, _) => RefreshJobs();
-        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, BackColor = SystemColors.Window, RenderMode = ToolStripRenderMode.System, Padding = new Padding(9, 8, 9, 8), ImageScalingSize = new Size(16, 16) };
+        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, BackColor = SystemColors.Window, Renderer = new ManagerToolbarRenderer(), Padding = new Padding(9, 8, 9, 8), ImageScalingSize = new Size(16, 16) };
         toolbar.Items.AddRange([newButton, _jobEdit, _groupMenu, new ToolStripSeparator(), _jobRun, _jobPause, _jobCancel, new ToolStripSeparator(), _jobRestore, _jobMore]);
         toolbar.Items.Add(new ToolStripButton(null, Glyphs.Icon(Glyphs.Refresh), (_, _) => RefreshJobs()) { Alignment = ToolStripItemAlignment.Right, ToolTipText = "Refresh (F5)", DisplayStyle = ToolStripItemDisplayStyle.Image, Text = "Refresh" });
         toolbar.Items.Add(new ToolStripControlHost(new Panel { Width = 4 }) { Alignment = ToolStripItemAlignment.Right });
@@ -383,8 +383,8 @@ internal sealed partial class MainForm : Form
             Alignment = ToolStripItemAlignment.Right, AutoSize = false, Size = new Size(208, 40),
             Margin = Padding.Empty, ToolTipText = "Search jobs (Ctrl+F)"
         });
-        newButton.BackColor = ManagerStyle.Tint;
-        newButton.ForeColor = ManagerStyle.Accent;
+        newButton.BackColor = ManagerStyle.Primary;
+        newButton.ForeColor = Color.White;
         foreach (ToolStripItem action in toolbar.Items)
             if (action is ToolStripButton or ToolStripDropDownButton or ToolStripSplitButton)
                 action.Padding = new Padding(5, 4, 5, 4);
@@ -427,7 +427,7 @@ internal sealed partial class MainForm : Form
         for (int i = 0; i < 5; i++)
         {
             int filter = i;
-            var button = new Button { Width = i == 1 ? 162 : i == 2 ? 140 : 118, Height = 32 };
+            var button = new ActionButton { Width = i == 1 ? 162 : i == 2 ? 140 : 118, Height = 32 };
             ManagerStyle.Style(button);
             button.Click += (_, _) => { _stateFilter = filter; RefreshJobs(); };
             _filters.Add(button);

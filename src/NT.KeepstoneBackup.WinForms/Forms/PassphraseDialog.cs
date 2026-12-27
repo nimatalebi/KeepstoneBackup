@@ -27,8 +27,8 @@ internal sealed class PassphraseDialog : Form
             grid.Row("Confirm", _confirm);
         }
 
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
+        var ok = new ActionButton { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
+        var cancel = new ActionButton { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
         grid.Row(null, Ui.Buttons(ok, cancel));
         grid.Fill();
 
