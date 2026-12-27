@@ -79,6 +79,21 @@ public sealed class RunRepository(KeepstoneBackupDatabase database)
         return runs;
     }
 
+    public BackupRun? LastBackup(Guid jobId) => BackupHistory(jobId).FirstOrDefault();
+
+    public IEnumerable<BackupRun> BackupHistory(Guid jobId)
+    {
+        using var connection = database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM runs WHERE job_id = $job AND trigger <> $drill AND status IN ($ok, $partial) AND file_name IS NOT NULL ORDER BY started_at DESC";
+        command.Parameters.AddWithValue("$job", jobId.ToString());
+        command.Parameters.AddWithValue("$drill", RunTrigger.RestoreDrill.ToString());
+        command.Parameters.AddWithValue("$ok", RunStatus.Succeeded.ToString());
+        command.Parameters.AddWithValue("$partial", RunStatus.PartiallySucceeded.ToString());
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) yield return Read(reader);
+    }
+
     public BackupRun? GetLast(Guid jobId) => GetRecent(jobId, 1).FirstOrDefault();
 
     /// <summary>Start time of the last successful run and of the first recorded run of a job.</summary>

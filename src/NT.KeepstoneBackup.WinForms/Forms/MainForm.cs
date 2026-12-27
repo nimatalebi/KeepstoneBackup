@@ -229,6 +229,12 @@ internal sealed partial class MainForm : Form
         var menu = new MenuStrip { Dock = DockStyle.Top };
 
         var file = new ToolStripMenuItem("&File");
+        file.DropDownItems.Add("Export latest backups", null, (_, _) =>
+        {
+            using var form = new LatestBackupForm(_services, Targets, ConfirmSensitive);
+            form.ShowDialog(this);
+        });
+        file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("&Import configuration...", null, (_, _) => ImportConfiguration());
         file.DropDownItems.Add("&Export configuration...", null, (_, _) => ExportConfiguration());
         file.DropDownItems.Add(new ToolStripSeparator());

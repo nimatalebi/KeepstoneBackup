@@ -236,6 +236,11 @@ public class UiSmokeTests
             using var database = new DatabaseMembersForm(jobs) { ShowInTaskbar = false, Opacity = 0 };
             database.Show();
             Capture(database, $"members-{persian}");
+            using var export = new LatestBackupForm(services, services.Jobs.GetAll().Take(2).ToList(), _ => true)
+                { ShowInTaskbar = false, Opacity = 0 };
+            export.Show();
+            Assert.Equal(2, export.Controls.OfType<CheckedListBox>().Single().CheckedItems.Count);
+            Capture(export, $"export-{persian}");
         }
         finally { Localizer.SetLanguage(false); }
     });

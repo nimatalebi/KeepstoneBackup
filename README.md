@@ -261,6 +261,14 @@ Every destination type has a **setup guide** next to its settings: where to crea
 
 **New** (Ctrl+N) opens the template gallery: 25 templates shown as cards, grouped by category (websites, databases, files and folders, server and virtual machines, off-site copies), each with its schedule, source, destinations and encryption at a glance, and searchable in English and Persian. The templates cover websites, WordPress, MongoDB, SQL Server point-in-time chain, PostgreSQL, MySQL, Redis, SQLite, file servers, deduplicated archives, Windows configuration, Docker, Hyper-V, off-site copies). The first card, **Set up several backups at once**, is a wizard: tick IIS websites detected on the server, MongoDB or SQL Server databases listed from the server, or folders; choose the destination(s), schedule, retention and encryption once; KeepstoneBackup creates one job per item with staggered start times (for example 3 websites and 3 MongoDB databases to Google Drive, starting 02:00, 02:15, 02:30…).
 
+**Manual ZIP export**
+
+Choose **File → Export latest backups**, check the jobs you want and choose **Save ZIP**. Selecting jobs or a group in the Jobs tab preselects those jobs. The suggested name uses the local date and short job names, for example `2026-12-21_Orders_Reports.zip`. You can edit it before saving. Choose a new file name to avoid replacing an existing backup.
+
+The Manager uses the last successful or partially successful backup in each job’s history, skipping failed runs and restore drills. It tries enabled readable destinations for that exact backup. A missing backup or checksum mismatch stops the export unless another destination has a good copy. Allow temporary disk space for one job at a time. No scheduled tasks are changed.
+
+Extract the outer ZIP, then restore from the latest archive in each numbered folder. Keep related files together. Split volumes are joined, incremental backups include their available chain back to the full backup, and deduplicated snapshots include the packs they reference. The outer ZIP is unencrypted. Inner backups keep their original protection. Store keys separately. SQL Server differential and log restores still require the appropriate SQL backup chain.
+
 **Job groups and bulk editing**
 
 - Select existing jobs with Ctrl or Shift. Choose **Edit selected** for a one-time change. The editor starts with the first selected job’s values. **Review** shows changed fields first. Use **Show all fields** to apply an existing value to other jobs. Only checked fields are saved. Selecting Destinations replaces the entire destination list, and Encryption includes the key settings.

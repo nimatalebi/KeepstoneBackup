@@ -71,6 +71,15 @@ internal static class TranslationsFa
         ["False"] = "غیرفعال",
         ["Off"] = "خاموش",
 
+        ["Export latest backups"] = "خروجی آخرین بکاپ‌ها",
+        ["No backup"] = "بدون بکاپ",
+        ["Save ZIP..."] = "ذخیرهٔ ZIP...",
+        ["Clear selection"] = "لغو انتخاب‌ها",
+        ["Select at least one job."] = "حداقل یک جاب انتخاب کنید.",
+        ["Choose a new file name."] = "یک نام جدید برای فایل انتخاب کنید.",
+        ["ZIP saved"] = "فایل ZIP ذخیره شد",
+        ["Choose jobs to export. Each folder contains the latest stored backup with its original encryption. No new backup will run."] = "جاب‌ها را انتخاب کنید. آخرین بکاپ هر جاب با همان رمزگذاری در پوشه‌ای جدا قرار می‌گیرد. بکاپ جدیدی اجرا نمی‌شود.",
+        ["SQL differential and log backups need earlier SQL backups to restore. Only the selected jobs' latest backups will be exported. Continue?"] = "بازیابی بکاپ تفاضلی و لاگ SQL به بکاپ‌های قبلی نیاز دارد. فقط آخرین بکاپ جاب‌های انتخابی ذخیره می‌شود. ادامه می‌دهید؟",
         // Main window
         ["KeepstoneBackup - Backup Agent"] = "کیپ‌استون بک‌آپ - عامل پشتیبان‌گیری",
         ["&File"] = "فایل",

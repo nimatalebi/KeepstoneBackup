@@ -85,7 +85,7 @@ public sealed class RestoreService(IDestinationFactory destinationFactory)
     }
 
     /// <summary>Downloads a backup (joining volumes) and its checksum into <paramref name="work"/>.</summary>
-    private static async Task<string> DownloadBackupAsync(
+    internal static async Task<string> DownloadBackupAsync(
         IBackupDestination target, IReadOnlySet<string> names, string backupName, string destinationName, string work, IProgress<string>? status, CancellationToken cancellationToken)
     {
         var local = Path.Combine(work, backupName);
@@ -101,6 +101,7 @@ public sealed class RestoreService(IDestinationFactory destinationFactory)
             var manifest = ChunkManifest.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
             await ChunkedArchive.JoinAsync(manifest, async (chunk, ct) =>
             {
+                if (!BackupNaming.PartsOf(backupName, [chunk.Name]).Any()) throw new InvalidDataException("Unexpected backup volume name.");
                 status?.Report($"Downloading volume {chunk.Name}...");
                 var path = Path.Combine(work, chunk.Name);
                 await target.DownloadAsync(chunk.Name, path, null, ct);

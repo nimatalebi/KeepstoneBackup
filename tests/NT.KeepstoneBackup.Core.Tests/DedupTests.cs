@@ -67,6 +67,20 @@ public class DedupTests
         Assert.ThrowsAny<CryptographicException>(() => b.Open(blob, data.Length));
     }
 
+    [Fact]
+    public async Task Encrypted_snapshot_can_be_restored_from_export_without_destination()
+    {
+        using var h = new Harness(encrypt: true);
+        File.WriteAllText(h.Combine("src", "note.txt"), "snapshot round trip");
+        var run = await h.RunAsync();
+        var output = h.Combine("export.zip");
+        await new LatestBackupExport(new DestinationFactory(), h.Runs).ExportAsync([h.Job], output, null, default);
+        System.IO.Compression.ZipFile.ExtractToDirectory(output, h.Combine("offline"));
+        var path = h.Combine("offline", "01-Dedup", run.FileName!);
+        await RestoreService.RestoreFromFileAsync(path, new RestoreRequest(h.Combine("restored"), "pw"), null, default);
+        Assert.Equal("snapshot round trip", File.ReadAllText(h.Combine("restored", "src", "note.txt")));
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly TempDirectory _temp = new();

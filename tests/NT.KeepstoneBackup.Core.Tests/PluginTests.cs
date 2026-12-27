@@ -77,7 +77,7 @@ public class PluginTests
         var job = new BackupJob
         {
             Name = "Secrets",
-            Destinations = [new DestinationDefinition { Kind = DestinationKind.Plugin, Plugin = { Plugin = "x", SettingsText = "Path=/a", SecretsText = "Token=abc; Key=def" } }],
+            Destinations = [new DestinationDefinition { Kind = DestinationKind.Plugin, Plugin = { Plugin = "x", SettingsText = "Path=/a", SecretsText = "Token=test-token-abc; Key=test-key-def" } }],
         };
 
         jobs.Save(job);
@@ -90,16 +90,16 @@ public class PluginTests
             stored = (string)command.ExecuteScalar()!;
         }
 
-        Assert.Contains("enc:abc", stored);
-        Assert.DoesNotContain("\"abc\"", stored);
+        Assert.Contains("enc:test-token-abc", stored);
+        Assert.DoesNotContain("\"test-token-abc\"", stored);
         var loaded = jobs.Get(job.Id)!.Destinations[0].Plugin;
-        Assert.Equal("abc", loaded.Secrets["Token"]);
+        Assert.Equal("test-token-abc", loaded.Secrets["Token"]);
         Assert.Equal("/a", loaded.Settings["Path"]);
-        Assert.Equal("abc", loaded.ToContext().Get("token"));
+        Assert.Equal("test-token-abc", loaded.ToContext().Get("token"));
 
         var export = ConfigurationPorter.Export([jobs.Get(job.Id)!], null, passphrase: null);
-        Assert.DoesNotContain("abc", export);
-        Assert.DoesNotContain("def", export);
+        Assert.DoesNotContain("test-token-abc", export);
+        Assert.DoesNotContain("test-key-def", export);
     }
 
     [Fact]
