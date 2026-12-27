@@ -66,6 +66,18 @@ public sealed class RunRepository(KeepstoneBackupDatabase database)
         return runs;
     }
 
+    public IReadOnlyList<BackupRun> Since(DateTimeOffset start)
+    {
+        using var connection = database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM runs WHERE started_at >= $start";
+        command.Parameters.AddWithValue("$start", start.UtcDateTime.AddDays(-1).ToString("O"));
+        using var reader = command.ExecuteReader();
+        var result = new List<BackupRun>();
+        while (reader.Read()) result.Add(Read(reader));
+        return result;
+    }
+
     public IReadOnlyList<BackupRun> GetRecentForJobs(IEnumerable<Guid> ids, int limit = 500)
     {
         using var connection = database.Open();

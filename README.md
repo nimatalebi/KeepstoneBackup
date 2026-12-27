@@ -277,7 +277,7 @@ Extract the outer ZIP, then restore from the latest archive in each numbered fol
 - **Run all** and **Retry failed** skip disabled, paused and running jobs. **Group history** includes runs of the current members. The **Group** menu also enables, disables, renames or detaches jobs. Detaching preserves independent schedules and backups.
 - For single-database SQL Server or MongoDB jobs sharing one connection, choose **Group → Manage databases → Refresh databases**. Check new names to append jobs using group defaults. Unchecking a name detaches the existing job and leaves its schedule active.
 
-The **Dashboard** tab shows the success rate of the last 30 days, the space each job and each destination takes (estimated from the run history and the retention policy), the daily growth of the backup size and a 30-day forecast.
+The **Dashboard** counts each current job once per local calendar day using its latest backup start time. Restore drills are excluded. Interrupted runs count as failures, while partial and cancelled runs appear separately from failures. Hover over the seven-day bars for a breakdown. Double-click a job to open its history. The 30-day rate counts finished runs, including partial successes. Storage and growth are estimates based on history and retention.
 
 KeepstoneBackup Manager is available in **English and Persian** (right-to-left layout) with a **light, dark or system** theme: **Settings → Appearance** (per Windows user; restart the manager to apply). By default the language follows Windows. Some longer help texts and messages are still English only; translations are welcome.
 

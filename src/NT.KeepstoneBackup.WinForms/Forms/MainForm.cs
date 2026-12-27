@@ -86,7 +86,8 @@ internal sealed partial class MainForm : Form
         _auditPage = CreatePage("Audit", BuildAuditTab());
         _servicePage = CreatePage("Service", BuildServiceTab());
         _settingsPage = CreatePage("Settings", BuildSettingsTab());
-        _tabs.TabPages.AddRange([_jobsPage, _dashboardPage, _historyPage, _auditPage, _servicePage, _settingsPage]);
+        _tabs.Padding = new Point(13, 6);
+        _tabs.TabPages.AddRange([_dashboardPage, _jobsPage, _historyPage, _auditPage, _servicePage, _settingsPage]);
         _tabs.SelectedIndexChanged += (_, _) => RefreshCurrentTab();
         KeyPreview = true;
 
@@ -125,6 +126,7 @@ internal sealed partial class MainForm : Form
         {
             RestoreLayout();
             RefreshJobs();
+            if (_tabs.SelectedTab == _dashboardPage) RefreshDashboard();
             LoadSettings();
             RefreshServiceStatus();
             RefreshTray();
@@ -310,6 +312,7 @@ internal sealed partial class MainForm : Form
         _jobs.Columns.Add("Destinations", 190);
         _jobs.Columns.Add("Source", 100);
         _jobs.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(16));
+        _jobs.BorderStyle = BorderStyle.None;
         _jobs.ShowItemToolTips = true;
         _jobs.DoubleClick += (_, _) => { if (SelectedGroup is Guid id) ToggleGroup(id); else EditJob(); };
         _jobs.MouseClick += (_, e) =>
@@ -1087,27 +1090,38 @@ internal sealed partial class MainForm : Form
 
     // ---------------------------------------------------------------- Dashboard
 
-    private readonly Label _dashboardSummary = new() { AutoSize = true, Font = new Font(SystemFonts.DefaultFont.FontFamily, 11, FontStyle.Bold), Padding = new Padding(4, 8, 4, 8) };
+    private readonly ActivityChart _activity = new();
     private readonly ListView _dashboardJobs = new() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
     private readonly ListView _dashboardDestinations = new() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
 
     private Control BuildDashboardTab()
     {
-        _dashboardJobs.Columns.Add("Job", 200);
+        _dashboardJobs.Columns.Add("Job", 185);
+        _dashboardJobs.Columns.Add(Localizer.IsPersian ? "امروز" : "Today", 140);
+        _dashboardJobs.DoubleClick += (_, _) =>
+        {
+            if (_dashboardJobs.SelectedItems.Count == 1 && _dashboardJobs.SelectedItems[0].Tag is BackupJob job)
+                ShowHistoryOf(job);
+        };
         _dashboardJobs.Columns.Add("Success (30 days)", 120);
         _dashboardJobs.Columns.Add("Runs", 60);
         _dashboardJobs.Columns.Add("Failed", 60);
         _dashboardJobs.Columns.Add("Latest size", 100);
-        _dashboardJobs.Columns.Add("Stored (est.)", 100);
+        _dashboardJobs.Columns.Add("Stored (est.)", 119);
         _dashboardJobs.Columns.Add("Growth / day", 100);
         _dashboardJobs.Columns.Add("Size in 30 days", 110);
         _dashboardDestinations.Columns.Add("Destination", 200);
         _dashboardDestinations.Columns.Add("Jobs", 60);
         _dashboardDestinations.Columns.Add("Stored (est.)", 120);
 
-        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 300 };
-        split.Panel1.Controls.Add(_dashboardJobs);
-        split.Panel2.Controls.Add(_dashboardDestinations);
+        var details = new TabControl { Dock = DockStyle.Fill, Padding = new Point(15, 6) };
+        details.TabPages.Add(CreatePage("Jobs", _dashboardJobs));
+        details.TabPages.Add(CreatePage("Destinations", _dashboardDestinations));
+        foreach (var list in new[] { _dashboardJobs, _dashboardDestinations })
+        {
+            list.BorderStyle = BorderStyle.None;
+            list.SmallImageList = new ImageList { ImageSize = new Size(1, LogicalToDeviceUnits(30)) };
+        }
 
         var note = new Label
         {
@@ -1117,27 +1131,40 @@ internal sealed partial class MainForm : Form
             Dock = DockStyle.Bottom,
             Padding = new Padding(4),
         };
-        _dashboardSummary.Dock = DockStyle.Top;
-
-        var panel = new Panel { Dock = DockStyle.Fill };
-        panel.Controls.Add(split);
-        panel.Controls.Add(note);
-        panel.Controls.Add(_dashboardSummary);
+        var panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var body = new Panel { Dock = DockStyle.Fill, MinimumSize = new Size(690, 475) };
+        body.Controls.Add(details);
+        body.Controls.Add(note);
+        body.Controls.Add(_activity);
+        panel.Controls.Add(body);
         return panel;
     }
 
     private void RefreshDashboard()
     {
-        var dashboard = DashboardStats.Compute(_services.Jobs.GetAll(), _services.Runs.GetRecent(null, 20_000), DateTimeOffset.UtcNow);
-        _dashboardSummary.Text = $"{dashboard.Jobs.Count} job(s)   •   success rate (30 days): {Percent(dashboard.SuccessRate)}   •   stored: {BackupJobRunner.FormatSize(dashboard.TotalStored)}";
+        var now = DateTimeOffset.UtcNow;
+        var jobs = _services.Jobs.GetAll();
+        var runs = _services.Runs.GetRecent(null, 20_000);
+        var dashboard = DashboardStats.Compute(jobs, runs, now);
+        var week = JobActivity.Week(jobs, runs.Count < 20_000 ? runs : _services.Runs.Since(DateTime.Today.AddDays(-6)), now);
+        var today = week[^1];
+        var sizeText = BackupJobRunner.FormatSize(dashboard.TotalStored);
+        if (Localizer.IsPersian)
+            sizeText = sizeText.Replace("TB", "ترابایت").Replace("GB", "گیگابایت").Replace("MB", "مگابایت").Replace("KB", "کیلوبایت").Replace("B", "بایت");
+        var rate = Percent(dashboard.SuccessRate);
+        _activity.UpdateData(week, Localizer.IsPersian
+            ? $"موفقیت ۳۰ روزه  {rate}     •     حجم تخمینی  {sizeText}     •     ساعت {now.LocalDateTime:HH:mm}"
+            : $"30-day success  {rate}     •     Estimated storage  {sizeText}     •     {now.LocalDateTime:HH:mm}");
 
+        var selected = _dashboardJobs.SelectedItems.Cast<ListViewItem>().Select(row => ((BackupJob)row.Tag!).Id).ToHashSet();
         _dashboardJobs.BeginUpdate();
         _dashboardJobs.Items.Clear();
-        foreach (var stats in dashboard.Jobs.OrderBy(j => j.Job.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var stats in dashboard.Jobs.OrderBy(j => today.State(j.Job.Id) switch { DailyState.Failed => 0, DailyState.Attention => 1, DailyState.Running => 2, _ => 3 }).ThenBy(j => j.Job.Name))
         {
             var item = new ListViewItem(
             [
                 stats.Job.Name,
+                ActivityChart.LabelFor(today.State(stats.Job.Id)),
                 Percent(stats.SuccessRate),
                 stats.Runs.ToString(),
                 stats.Failed.ToString(),
@@ -1146,11 +1173,10 @@ internal sealed partial class MainForm : Form
                 stats.GrowthPerDay is { } growth ? (growth < 0 ? "-" : "+") + BackupJobRunner.FormatSize((long)Math.Abs(growth)) : "-",
                 stats.ForecastSize is { } forecast ? BackupJobRunner.FormatSize(forecast) : "-",
             ]);
-            if (stats.Failed > 0)
-            {
-                item.ForeColor = Color.Firebrick;
-            }
-
+            item.Tag = stats.Job;
+            item.Selected = selected.Contains(stats.Job.Id);
+            item.UseItemStyleForSubItems = false;
+            item.SubItems[1].ForeColor = ActivityChart.Colors[(int)today.State(stats.Job.Id)];
             _dashboardJobs.Items.Add(item);
         }
 
@@ -1594,7 +1620,7 @@ internal sealed partial class MainForm : Form
     }
 
     private IEnumerable<(string Name, ListView List)> Lists =>
-        [("jobs", _jobs), ("history", _history), ("audit", _audit), ("dashboardJobs", _dashboardJobs), ("dashboardDestinations", _dashboardDestinations)];
+        [("jobs", _jobs), ("history", _history), ("audit", _audit), ("dashboardJobsV2", _dashboardJobs), ("dashboardDestinations", _dashboardDestinations)];
 
     /// <summary>Restores the window, tab and column widths of the last session (per Windows user).</summary>
     private void RestoreLayout()
