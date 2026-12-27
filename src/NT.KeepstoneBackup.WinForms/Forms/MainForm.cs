@@ -279,7 +279,7 @@ internal sealed partial class MainForm : Form
 
     // ---------------------------------------------------------------- Jobs
 
-    private readonly ToolStripTextBox _jobSearch = new() { AutoSize = false, Width = 200, ToolTipText = "Search jobs (Ctrl+F)" };
+    private readonly TextBox _jobSearch = new() { AccessibleName = "Search jobs" };
     private int _stateFilter;
     private readonly List<Button> _filters = [];
     private readonly Font _groupFont = new("Segoe UI", 9, FontStyle.Bold);
@@ -377,9 +377,12 @@ internal sealed partial class MainForm : Form
         toolbar.Items.AddRange([newButton, _jobEdit, _groupMenu, new ToolStripSeparator(), _jobRun, _jobPause, _jobCancel, new ToolStripSeparator(), _jobRestore, _jobMore]);
         toolbar.Items.Add(new ToolStripButton(null, Glyphs.Icon(Glyphs.Refresh), (_, _) => RefreshJobs()) { Alignment = ToolStripItemAlignment.Right, ToolTipText = "Refresh (F5)", DisplayStyle = ToolStripItemDisplayStyle.Image, Text = "Refresh" });
         toolbar.Items.Add(new ToolStripControlHost(new Panel { Width = 4 }) { Alignment = ToolStripItemAlignment.Right });
-        _jobSearch.Alignment = ToolStripItemAlignment.Right;
-        _jobSearch.TextBox.PlaceholderText = "Search jobs";
-        toolbar.Items.Add(_jobSearch);
+        _jobSearch.PlaceholderText = ManagerStyle.T("Search jobs   Ctrl+F", "جست‌وجوی جاب‌ها   Ctrl+F");
+        toolbar.Items.Add(new ToolStripControlHost(InputGrid.Search(_jobSearch, 208))
+        {
+            Alignment = ToolStripItemAlignment.Right, AutoSize = false, Size = new Size(208, 40),
+            Margin = Padding.Empty, ToolTipText = "Search jobs (Ctrl+F)"
+        });
         newButton.BackColor = ManagerStyle.Tint;
         newButton.ForeColor = ManagerStyle.Accent;
         foreach (ToolStripItem action in toolbar.Items)
@@ -957,11 +960,11 @@ internal sealed partial class MainForm : Form
         _historyStatus.SelectedIndex = 0;
         _historyStatus.SelectedIndexChanged += (_, _) => RefreshHistory();
 
-        var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4) };
+        var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 52, Padding = new Padding(4) };
         top.Controls.Add(new Label { Text = "Job:", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
-        top.Controls.Add(_historyFilter);
+        top.Controls.Add(InputGrid.Filter(_historyFilter));
         top.Controls.Add(new Label { Text = "Show:", AutoSize = true, Margin = new Padding(12, 8, 3, 3) });
-        top.Controls.Add(_historyStatus);
+        top.Controls.Add(InputGrid.Filter(_historyStatus));
         top.Controls.Add(Ui.Button("Refresh", (_, _) => RefreshHistory()));
 
         var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 300 };

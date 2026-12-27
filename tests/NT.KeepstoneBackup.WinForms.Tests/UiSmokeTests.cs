@@ -312,6 +312,14 @@ public class UiSmokeTests
                 var tabs = editor.Controls.OfType<TabControl>().Single();
                 var links = editor.Controls.OfType<Panel>().Single(panel => panel.GetType() == typeof(Panel)).Controls.OfType<Button>().ToArray();
                 Assert.Equal(tabs.TabCount, links.Length);
+                var fields = Descendants(tabs.TabPages["General"]!).OfType<TextBox>().ToList();
+                var name = fields.Single(f => f.Text == "New job");
+                name.Focus();
+                name.SelectAll();
+                name.SelectedText = persian ? "بکاپ فروشگاه" : "Store backup";
+                Assert.Equal(persian ? "بکاپ فروشگاه" : "Store backup", name.Text);
+                Assert.Equal(BorderStyle.None, name.BorderStyle);
+                Assert.True(name.Focused);
                 foreach (TabPage page in tabs.TabPages)
                 {
                     links[tabs.TabPages.IndexOf(page)].PerformClick();

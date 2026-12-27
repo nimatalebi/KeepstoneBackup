@@ -17,7 +17,7 @@ internal sealed class PassphraseDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = false;
-        ClientSize = new Size(440, requireConfirmation ? 200 : 165);
+        ClientSize = new Size(440, requireConfirmation ? 255 : 210);
 
         var grid = Ui.Form();
         grid.Row(null, new Label { Text = message, AutoSize = true, MaximumSize = new Size(410, 0) });

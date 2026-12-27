@@ -44,10 +44,11 @@ internal sealed class DecryptForm : Form
 
     private static Control PathRow(TextBox box, EventHandler browse)
     {
-        var panel = new TableLayoutPanel { ColumnCount = 2, Height = 30, Margin = Padding.Empty };
+        var panel = new InputGrid { ColumnCount = 2, Height = 46, Margin = Padding.Empty };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        box.Dock = DockStyle.Fill;
+        box.Margin = InputGrid.FieldMargin(box);
+        box.Dock = DockStyle.Top;
         panel.Controls.Add(box, 0, 0);
         panel.Controls.Add(Ui.Button("...", browse, 36), 1, 0);
         return panel;

@@ -342,10 +342,6 @@ internal sealed class JobEditorForm : Form
     {
         var page = new TabPage(title) { BackColor = SystemColors.Window, Name = title, Padding = new Padding(9, 0, 9, 4) };
         content.BackColor = SystemColors.Window;
-        foreach (Control child in content.Controls)
-        {
-            if (child is TextBox or ComboBox or NumericUpDown) child.Margin = new Padding(3, 5, 3, 7);
-        }
         page.Controls.Add(content);
         page.Controls.Add(new Label
         {
@@ -359,6 +355,13 @@ internal sealed class JobEditorForm : Form
     private Control BuildGeneralTab()
     {
         var grid = Ui.Form();
+        _name.PlaceholderText = T("Example: Orders database", "مثلاً پایگاه داده سفارش‌ها");
+        _description.PlaceholderText = T("Optional notes about this backup", "توضیح اختیاری دربارهٔ این بکاپ");
+        foreach (var technical in new[] { _uploadWindow, _cron, _notifyEmail, _sqlConnection, _mongoConnection, _healthUrl, _keyFile })
+            technical.RightToLeft = RightToLeft.No;
+        _uploadWindow.PlaceholderText = "22:00-06:00";
+        _cron.PlaceholderText = "0 2 * * *";
+        _notifyEmail.PlaceholderText = "backup@example.com";
         grid.Row("Name", _name);
         grid.Row("Description", _description);
         grid.Row(null, _enabled);

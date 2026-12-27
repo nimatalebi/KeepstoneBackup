@@ -5,7 +5,7 @@ internal static class Ui
 {
     public static TableLayoutPanel Form()
     {
-        var grid = new TableLayoutPanel
+        var grid = new InputGrid
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
@@ -26,7 +26,7 @@ internal static class Ui
 
         if (label is not null)
         {
-            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(3, 7, 10, 3) }, 0, row);
+            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(3, control is TextBox or ComboBox or NumericUpDown or DateTimePicker ? 14 : 7, 10, 3) }, 0, row);
             grid.Controls.Add(control, 1, row);
         }
         else
@@ -45,7 +45,12 @@ internal static class Ui
             control.Dock = DockStyle.Top;
         }
 
-        control.Margin = new Padding(3, 3, 3, 3);
+        if (control is TextBox or ComboBox or NumericUpDown or DateTimePicker)
+        {
+            control.Margin = InputGrid.FieldMargin(control);
+            if (label != null) control.AccessibleName ??= Localizer.T(label);
+        }
+        else control.Margin = new Padding(3);
         return control;
     }
 

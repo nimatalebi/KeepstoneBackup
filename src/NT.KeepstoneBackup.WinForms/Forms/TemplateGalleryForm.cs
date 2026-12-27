@@ -46,7 +46,7 @@ internal sealed class TemplateGalleryForm : Form
         KeyPreview = true;
 
         // Header: logo, title and search.
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 84, ColumnCount = 3, Padding = new Padding(16, 12, 16, 8) };
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 98, ColumnCount = 3, Padding = new Padding(16, 12, 16, 8) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -55,7 +55,7 @@ internal sealed class TemplateGalleryForm : Form
         titles.Controls.Add(new Label { Text = "Choose a starting point", AutoSize = true, Font = new Font(Font.FontFamily, Font.Size + 6, FontStyle.Bold) });
         titles.Controls.Add(new Label { Text = "Every template can be changed after it is created. Double-click a card, or select it and click \"Use template\".", AutoSize = true, ForeColor = SystemColors.GrayText });
         var searchBox = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Anchor = AnchorStyles.Right };
-        searchBox.Controls.AddRange([_search, _count]);
+        searchBox.Controls.AddRange([InputGrid.Search(_search, 280), _count]);
         header.Controls.Add(logo, 0, 0);
         header.Controls.Add(titles, 1, 0);
         header.Controls.Add(searchBox, 2, 0);

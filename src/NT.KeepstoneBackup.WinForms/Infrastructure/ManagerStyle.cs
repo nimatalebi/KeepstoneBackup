@@ -39,7 +39,6 @@ internal static class ManagerStyle
                 heading.Font = new Font("Segoe UI", 11, FontStyle.Bold);
                 heading.Padding = new Padding(0, 9, 0, 5);
             }
-            if (c is TextBox or ComboBox or NumericUpDown) c.Margin = new Padding(3, 5, 3, 6);
         }
     }
 
