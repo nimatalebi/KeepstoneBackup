@@ -152,7 +152,7 @@ internal sealed partial class MainForm : Form
                 Hide();
             }
         };
-        FormClosed += (_, _) => _tray.Dispose();
+        FormClosed += (_, _) => { _tray.Dispose(); _groupFont.Dispose(); };
         FormClosing += (_, _) => SaveLayout();
     }
 
@@ -281,7 +281,10 @@ internal sealed partial class MainForm : Form
     // ---------------------------------------------------------------- Jobs
 
     private readonly ToolStripTextBox _jobSearch = new() { AutoSize = false, Width = 200, ToolTipText = "Search jobs (Ctrl+F)" };
-    private readonly Label _jobsSummary = new() { Dock = DockStyle.Top, AutoSize = false, Height = 30, Padding = new Padding(8, 7, 8, 0) };
+    private int _stateFilter;
+    private readonly List<Button> _filters = [];
+    private readonly Font _groupFont = new("Segoe UI", 9, FontStyle.Bold);
+    private readonly Label _jobsSummary = new() { Dock = DockStyle.Top, AutoSize = false, Height = 34, AutoEllipsis = true, BackColor = ManagerStyle.Canvas, Padding = new Padding(14, 8, 14, 0) };
     private readonly Panel _emptyState = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly Label _emptyText = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Dock = DockStyle.Top, Height = 70 };
     private readonly FlowLayoutPanel _emptyButtons = new() { AutoSize = true, Anchor = AnchorStyles.None, WrapContents = false };
@@ -305,13 +308,13 @@ internal sealed partial class MainForm : Form
     private Control BuildJobsTab()
     {
         _jobs.Columns.Add("Name", 220);
-        _jobs.Columns.Add("Status", 170);
-        _jobs.Columns.Add("Schedule", 190);
+        _jobs.Columns.Add("Status", 150);
+        _jobs.Columns.Add("Schedule", 165);
         _jobs.Columns.Add("Next run", 130);
         _jobs.Columns.Add("Last run", 130);
-        _jobs.Columns.Add("Destinations", 190);
+        _jobs.Columns.Add("Destinations", 145);
         _jobs.Columns.Add("Source", 100);
-        _jobs.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(16));
+        _jobs.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(28));
         _jobs.BorderStyle = BorderStyle.None;
         _jobs.ShowItemToolTips = true;
         _jobs.DoubleClick += (_, _) => { if (SelectedGroup is Guid id) ToggleGroup(id); else EditJob(); };
@@ -372,13 +375,18 @@ internal sealed partial class MainForm : Form
         _jobMore.DropDownItems.Add("Delete", Glyphs.Icon(Glyphs.Delete, color: Color.Firebrick), (_, _) => DeleteJob());
 
         _jobSearch.TextChanged += (_, _) => RefreshJobs();
-        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4, 2, 4, 2), ImageScalingSize = new Size(16, 16) };
+        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, BackColor = SystemColors.Window, RenderMode = ToolStripRenderMode.System, Padding = new Padding(9, 8, 9, 8), ImageScalingSize = new Size(16, 16) };
         toolbar.Items.AddRange([newButton, _jobEdit, _groupMenu, new ToolStripSeparator(), _jobRun, _jobPause, _jobCancel, new ToolStripSeparator(), _jobRestore, _jobMore]);
         toolbar.Items.Add(new ToolStripButton(null, Glyphs.Icon(Glyphs.Refresh), (_, _) => RefreshJobs()) { Alignment = ToolStripItemAlignment.Right, ToolTipText = "Refresh (F5)", DisplayStyle = ToolStripItemDisplayStyle.Image, Text = "Refresh" });
         toolbar.Items.Add(new ToolStripControlHost(new Panel { Width = 4 }) { Alignment = ToolStripItemAlignment.Right });
         _jobSearch.Alignment = ToolStripItemAlignment.Right;
         _jobSearch.TextBox.PlaceholderText = "Search jobs";
         toolbar.Items.Add(_jobSearch);
+        newButton.BackColor = ManagerStyle.Tint;
+        newButton.ForeColor = ManagerStyle.Accent;
+        foreach (ToolStripItem action in toolbar.Items)
+            if (action is ToolStripButton or ToolStripDropDownButton or ToolStripSplitButton)
+                action.Padding = new Padding(5, 4, 5, 4);
 
         // Right-click menu with the same actions.
         _jobMenu.Items.Add("Edit", Glyphs.Icon(Glyphs.Edit), (_, _) => EditJob());
@@ -413,6 +421,18 @@ internal sealed partial class MainForm : Form
         panel.Controls.Add(_jobs);
         panel.Controls.Add(_emptyState);
         panel.Controls.Add(_jobsSummary);
+        var filters = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, BackColor = ManagerStyle.Canvas,
+            Padding = new Padding(9, 6, 9, 0), WrapContents = false };
+        for (int i = 0; i < 5; i++)
+        {
+            int filter = i;
+            var button = new Button { Width = i == 1 ? 162 : i == 2 ? 140 : 118, Height = 32 };
+            ManagerStyle.Style(button);
+            button.Click += (_, _) => { _stateFilter = filter; RefreshJobs(); };
+            _filters.Add(button);
+            filters.Controls.Add(button);
+        }
+        panel.Controls.Add(filters);
         panel.Controls.Add(toolbar);
         UpdateJobActions();
         return panel;
@@ -520,20 +540,21 @@ internal sealed partial class MainForm : Form
                 nextRun = (job, n);
             }
 
+            if (_stateFilter != 0 && FilterOf(state) != _stateFilter) shown.Remove(job);
             if (!shown.Contains(job))
             {
                 continue;
             }
 
-            if (job.Group is { } group && search.Length == 0)
+            if (job.Group is { } group && search.Length == 0 && _stateFilter == 0)
             {
                 if (!headers.ContainsKey(group.Id))
                 {
                     var arrow = _collapsed.Contains(group.Id) ? "▶" : "▼";
                     var header = new ListViewItem(new[] { $"{arrow}  {group.Name}", "", "" })
                     {
-                        Tag = group.Id, Selected = selection.Contains(group.Id), BackColor = SystemColors.Control,
-                        ForeColor = SystemColors.ControlText, ToolTipText = Localizer.T("Double-click to expand or collapse. Enter to edit.")
+                        Tag = group.Id, Selected = selection.Contains(group.Id), BackColor = ManagerStyle.Tint, Font = _groupFont,
+                        ForeColor = ManagerStyle.Accent, ToolTipText = Localizer.T("Double-click to expand or collapse. Enter to edit.")
                     };
                     headers.Add(group.Id, header);
                     _jobs.Items.Add(header);
@@ -553,9 +574,9 @@ internal sealed partial class MainForm : Form
 
             var item = new ListViewItem(
             [
-                (job.Group == null ? "" : "     ") + job.Name + (job.Group?.Overrides.Count > 0 ? "  *" : ""),
+                job.Name + (job.Group?.Overrides.Count > 0 ? "  *" : ""),
                 status,
-                ScheduleCalculator.Describe(job.Schedule),
+                ManagerStyle.ScheduleText(job.Schedule),
                 next is null ? "-" : TimeText.Relative(next.Value, now, Localizer.IsPersian),
                 last is null ? "-" : TimeText.Relative(last.StartedAt, now, Localizer.IsPersian),
                 string.Join(", ", job.Destinations.Where(d => d.Enabled).Select(d => d.Name)),
@@ -576,6 +597,9 @@ internal sealed partial class MainForm : Form
                 item.ForeColor = SystemColors.GrayText;
             }
 
+            if (job.Group != null) item.IndentCount = 1;
+            if (_jobs.Items.Count % 2 == 1)
+                foreach (ListViewItem.ListViewSubItem cell in item.SubItems) cell.BackColor = ManagerStyle.Canvas;
             item.Selected = selection.Contains(job.Id);
             _jobs.Items.Add(item);
         }
@@ -588,6 +612,7 @@ internal sealed partial class MainForm : Form
             header.SubItems[2].Text = Localizer.F("{0} jobs", group.Count());
             if (failures > 0) header.SubItems[1].ForeColor = Glyphs.StateColor(JobState.Failed);
             header.UseItemStyleForSubItems = false;
+            foreach (ListViewItem.ListViewSubItem cell in header.SubItems) cell.BackColor = ManagerStyle.Tint;
         }
         _jobs.EndUpdate();
 
@@ -607,30 +632,30 @@ internal sealed partial class MainForm : Form
         UpdateJobActions();
     }
 
-    /// <summary>One line with what matters: how many jobs are fine, failing or running, and what runs next.</summary>
+    private static int FilterOf(JobState state) => state switch
+    {
+        JobState.Failed or JobState.Warning => 1,
+        JobState.Running or JobState.Paused => 2,
+        JobState.Ok => 3,
+        JobState.Disabled => 4,
+        _ => 0
+    };
+
     private void UpdateJobsSummary(Dictionary<Guid, JobState> states, (BackupJob Job, DateTimeOffset At)? next)
     {
-        var failed = states.Values.Count(s => s is JobState.Failed or JobState.Warning);
-        var running = states.Values.Count(s => s is JobState.Running or JobState.Paused);
-        var ok = states.Values.Count(s => s == JobState.Ok);
-        var parts = new List<string> { Localizer.F("{0} job(s)", states.Count), Localizer.F("{0} OK", ok) };
-        if (failed > 0)
+        string[] labels = Localizer.IsPersian
+            ? ["همه", "نیازمند بررسی", "فعال یا مکث", "موفق", "غیرفعال"]
+            : ["All jobs", "Needs attention", "Active / paused", "Successful", "Disabled"];
+        for (int i = 0; i < _filters.Count; i++)
         {
-            parts.Add(Localizer.F("{0} need attention", failed));
+            int count = i == 0 ? states.Count : states.Values.Count(s => FilterOf(s) == i);
+            _filters[i].Text = $"{labels[i]}   {count}";
+            ManagerStyle.Select(_filters[i], i == _stateFilter);
         }
-
-        if (running > 0)
-        {
-            parts.Add(Localizer.F("{0} running", running));
-        }
-
-        if (next is { } n)
-        {
-            parts.Add(Localizer.F("next: {0} {1}", n.Job.Name, TimeText.Relative(n.At, DateTimeOffset.UtcNow, Localizer.IsPersian)));
-        }
-
-        _jobsSummary.Text = string.Join("   ·   ", parts);
-        _jobsSummary.ForeColor = failed > 0 ? Glyphs.StateColor(JobState.Failed) : running > 0 ? Glyphs.StateColor(JobState.Running) : SystemColors.ControlText;
+        _jobsSummary.Text = next is { } n
+            ? Localizer.F("next: {0} {1}", n.Job.Name, TimeText.Relative(n.At, DateTimeOffset.UtcNow, Localizer.IsPersian))
+            : ManagerStyle.T("No upcoming scheduled run", "اجرای زمان‌بندی‌شده‌ای در پیش نیست");
+        _jobsSummary.ForeColor = ManagerStyle.Ink;
     }
 
     private void ShowHistoryOf(BackupJob? job)
@@ -928,7 +953,7 @@ internal sealed partial class MainForm : Form
         _history.Columns.Add("File", 230);
         _history.Columns.Add("Message", 400);
         _history.SelectedIndexChanged += (_, _) => ShowRunLog();
-        _history.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(16));
+        _history.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(28));
         _historyFilter.SelectedIndexChanged += (_, _) => RefreshHistory();
         _historyStatus.Items.AddRange(["All runs", "Failures and warnings", "Successful"]);
         _historyStatus.Format += (_, e) => e.Value = Localizer.T((string)e.ListItem!);
@@ -1058,6 +1083,8 @@ internal sealed partial class MainForm : Form
 
     private Control BuildAuditTab()
     {
+        _audit.SmallImageList = new ImageList { ImageSize = new Size(1, LogicalToDeviceUnits(28)) };
+        _audit.BorderStyle = _history.BorderStyle = BorderStyle.None;
         _audit.Columns.Add("When", 140);
         _audit.Columns.Add("User", 170);
         _audit.Columns.Add("Action", 120);
@@ -1244,6 +1271,7 @@ internal sealed partial class MainForm : Form
         grid.Row(null, Ui.Buttons(Ui.Button("Save settings", (_, _) => SaveSettings(), 130)));
         grid.Row(null, new Label { Text = "Restart the service to apply engine changes.", AutoSize = true, ForeColor = SystemColors.GrayText });
         grid.Fill();
+        ManagerStyle.FormGrid(grid);
         return grid;
     }
 
@@ -1445,6 +1473,7 @@ internal sealed partial class MainForm : Form
             }
         }, 150)));
         grid.Fill();
+        ManagerStyle.FormGrid(grid);
         return grid;
     }
 
@@ -1650,6 +1679,8 @@ internal sealed partial class MainForm : Form
         {
             if (preferences.Columns.TryGetValue(name, out var widths) && widths.Length == list.Columns.Count)
             {
+                // Adopt the new defaults only when the old layout was never customized.
+                if (name == "jobs" && widths.SequenceEqual(new[] { 220, 170, 190, 130, 130, 190, 100 })) continue;
                 for (var i = 0; i < widths.Length; i++)
                 {
                     list.Columns[i].Width = Math.Clamp(widths[i], 30, 2000);

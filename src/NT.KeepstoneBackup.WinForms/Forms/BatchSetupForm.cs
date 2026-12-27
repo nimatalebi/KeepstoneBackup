@@ -123,7 +123,11 @@ internal sealed class BatchSetupForm : Form
         _create.Click += (_, _) => CreateJobs();
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 30 };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 46, Padding = new Padding(8) };
-        buttons.Controls.AddRange([cancel, _create]);
+        ManagerStyle.FormGrid(grid);
+        ManagerStyle.Style(_create, true);
+        ManagerStyle.Style(cancel);
+        buttons.BackColor = ManagerStyle.Canvas;
+        buttons.Controls.AddRange([_create, cancel]);
         Controls.Add(grid);
         Controls.Add(buttons);
         CancelButton = cancel;

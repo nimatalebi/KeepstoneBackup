@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using static NT.KeepstoneBackup.WinForms.Infrastructure.ManagerStyle;
 using NT.KeepstoneBackup.Core;
 using NT.KeepstoneBackup.Core.Configuration;
 using NT.KeepstoneBackup.Core.Destinations;
@@ -120,13 +121,21 @@ internal sealed class JobEditorForm : Form
         Job = KeepstoneBackupJson.Clone(job);
         _otherJobs = (otherJobs ?? []).Where(j => j.Id != job.Id).ToList();
 
-        Text = $"Backup job - {job.Name}";
+        Text = T("Backup job", "جاب پشتیبان‌گیری") + " • " + job.Name;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 620);
-        MinimumSize = new Size(640, 520);
+        ClientSize = new Size(960, 684);
+        MinimumSize = new Size(780, 560);
         MinimizeBox = false;
 
         _scheduleKind = Ui.EnumCombo(Job.Schedule.Kind);
+        if (Localizer.IsPersian)
+        {
+            _scheduleKind.FormattingEnabled = true;
+            _scheduleKind.Format += (_, e) => e.Value = e.ListItem switch
+            {
+                ScheduleKind.Manual => "دستی", ScheduleKind.Daily => "روزانه", ScheduleKind.Weekly => "هفتگی", _ => "Cron"
+            };
+        }
         _sourceKind = Ui.EnumCombo(Job.Source.Kind);
         _compression = Ui.EnumCombo(Job.Processing.Compression);
 
@@ -145,10 +154,16 @@ internal sealed class JobEditorForm : Form
         tabs.TabPages.Add(Page("Restore drill", BuildDrillTab()));
         tabs.TabPages.Add(Page("Hooks", BuildHooksTab()));
 
-        var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 42, Padding = new Padding(6) };
-        buttons.Controls.AddRange([cancel, ok]);
+        tabs.Appearance = TabAppearance.FlatButtons;
+        tabs.SizeMode = TabSizeMode.Fixed;
+        tabs.ItemSize = new Size(0, 1);
+        tabs.Multiline = true;
+        var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(10), BackColor = Canvas };
+        Style(ok, true);
+        Style(cancel);
+        buttons.Controls.AddRange([ok, cancel]);
 
         Controls.Add(tabs);
         Controls.Add(_errors);
@@ -182,6 +197,54 @@ internal sealed class JobEditorForm : Form
             SaveJob();
             _baseline = KeepstoneBackupJson.Clone(Job);
         }
+        BuildNavigation();
+    }
+
+    private void BuildNavigation()
+    {
+        var rail = new Panel { Dock = DockStyle.Left, Width = 186, BackColor = Canvas, AutoScroll = true };
+        var links = new Dictionary<TabPage, Button>();
+        int y = 16;
+        foreach (TabPage page in _tabs.TabPages)
+        {
+            if (links.Count == 0 || page.Name == "Retention & Retry")
+            {
+                if (links.Count > 0) y += 14;
+                rail.Controls.Add(new Label
+                {
+                    UseMnemonic = false, Text = links.Count == 0 ? T("SETUP", "تنظیمات اصلی") : T("POLICIES & ALERTS", "سیاست‌ها و اعلان‌ها"),
+                    Bounds = new Rectangle(17, y, 158, 23), ForeColor = Accent, Font = new Font(Font, FontStyle.Bold)
+                });
+                y += 28;
+            }
+            var link = new Button
+            {
+                Bounds = new Rectangle(9, y, 166, 39), Text = Localizer.T(page.Name),
+                TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(9, 0, 9, 0), UseMnemonic = false,
+                AccessibleName = Localizer.T(page.Name)
+            };
+            var icon = page.Name switch
+            {
+                "General" => Glyphs.Edit, "Schedule" => Glyphs.History, "Source" => '\uE8B7',
+                "Destinations" => '\uE753', "Processing" => '\uE72E', "Notifications" => '\uEA8F',
+                "Restore drill" => Glyphs.Health, "Retention & Retry" => Glyphs.Refresh, _ => Glyphs.More
+            };
+            link.Image = Glyphs.Icon(icon, 15, Accent);
+            link.ImageAlign = ContentAlignment.MiddleLeft;
+            link.TextImageRelation = TextImageRelation.ImageBeforeText;
+            Style(link);
+            link.Click += (_, _) => _tabs.SelectedTab = page;
+            rail.Controls.Add(link);
+            links.Add(page, link);
+            y += 43;
+        }
+        void UpdateLinks()
+        {
+            foreach (var (page, button) in links) ManagerStyle.Select(button, _tabs.SelectedTab == page);
+        }
+        _tabs.SelectedIndexChanged += (_, _) => UpdateLinks();
+        Controls.Add(rail);
+        UpdateLinks();
     }
 
     public BackupJob Job { get; }
@@ -277,8 +340,19 @@ internal sealed class JobEditorForm : Form
 
     private static TabPage Page(string title, Control content)
     {
-        var page = new TabPage(title) { UseVisualStyleBackColor = true, Name = title };
+        var page = new TabPage(title) { BackColor = SystemColors.Window, Name = title, Padding = new Padding(9, 0, 9, 4) };
+        content.BackColor = SystemColors.Window;
+        foreach (Control child in content.Controls)
+        {
+            if (child is TextBox or ComboBox or NumericUpDown) child.Margin = new Padding(3, 5, 3, 7);
+        }
         page.Controls.Add(content);
+        page.Controls.Add(new Label
+        {
+            Dock = DockStyle.Top, Height = 54, Font = new Font("Segoe UI", 15, FontStyle.Bold),
+            ForeColor = Ink, Text = Localizer.T(title), UseMnemonic = false,
+            Padding = new Padding(10, 12, 10, 0)
+        });
         return page;
     }
 
@@ -291,14 +365,44 @@ internal sealed class JobEditorForm : Form
         _runAfter.Items.Add("(no chain)");
         _runAfter.Items.AddRange(_otherJobs.Cast<object>().ToArray());
         _runAfter.Format += (_, e) => e.Value = e.ListItem is BackupJob j ? j.Name : e.ListItem;
-        grid.Row("Also run after job succeeds", _runAfter);
-        grid.Row(null, new Label
+        grid.Row(null, new Label { Text = T("Backup settings", "تنظیمات بکاپ"), ForeColor = Ink,
+            Font = new Font("Segoe UI", 11, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 16, 0, 6) });
+        var shortcuts = new Dictionary<string, Button>();
+        foreach (var key in new[] { "Source", "Destinations", "Schedule" })
         {
-            Text = "Job chain: this job starts automatically when the selected job finished successfully (e.g. copy files after a database dump). Use a Manual schedule if it should only run in the chain.",
-            AutoSize = true,
-            MaximumSize = new Size(640, 0),
-            ForeColor = SystemColors.GrayText,
-        });
+            var shortcut = new Button { TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 10, 0),
+                AutoEllipsis = true, UseMnemonic = false };
+            Style(shortcut);
+            shortcut.BackColor = Canvas;
+            shortcut.ForeColor = Accent;
+            shortcut.Click += (_, _) => _tabs.SelectedTab = _tabs.TabPages[key];
+            shortcuts.Add(key, shortcut);
+            grid.Row(null, shortcut, 53);
+        }
+        void RefreshLinks()
+        {
+            if (_tabs.SelectedTab?.Name != "General" || _scheduleKind.SelectedItem == null) return;
+            var schedule = new ScheduleDefinition();
+            ApplySchedule(schedule);
+            var where = string.Join(", ", Job.Destinations.Where(d => d.Enabled).Select(d => d.Name));
+            shortcuts["Source"].Text = Localizer.T("Source") + "     •     " + Localizer.T(_sourceKind.Text);
+            shortcuts["Destinations"].Text = Localizer.T("Destinations") + "     •     " +
+                (where.Length > 0 ? where : T("Choose a destination", "انتخاب مقصد"));
+            shortcuts["Schedule"].Text = Localizer.T("Schedule") + "     •     " +
+                (ScheduleCalculator.Validate(schedule) == null ? ScheduleText(schedule) : T("Check schedule", "زمان‌بندی را بررسی کنید"));
+        }
+        Shown += (_, _) => RefreshLinks();
+        _tabs.SelectedIndexChanged += (_, _) => RefreshLinks();
+        var chain = new CheckBox { Text = T("Start after another job succeeds", "اجرا پس از موفقیت جاب دیگر"),
+            AutoSize = true, Checked = Job.RunAfterJobId != null, Padding = new Padding(0, 12, 0, 0) };
+        grid.Row(null, chain);
+        grid.Row(null, _runAfter);
+        _runAfter.Visible = chain.Checked;
+        chain.CheckedChanged += (_, _) =>
+        {
+            _runAfter.Visible = chain.Checked;
+            if (!chain.Checked) _runAfter.SelectedIndex = 0;
+        };
         grid.Fill();
         return grid;
     }
@@ -331,10 +435,23 @@ internal sealed class JobEditorForm : Form
         grid.Row("Next runs", _nextRuns);
         grid.Row(null, _catchUp);
         grid.Row("Upload window (optional)", _uploadWindow);
-        grid.Row(null, new Label { Text = "e.g. 22:00-06:00: the archive is prepared on schedule, the upload waits for the window.", AutoSize = true, ForeColor = SystemColors.GrayText });
+        grid.Row(null, new Label { Text = T("Example 22:00-06:00. The backup waits for this window before uploading.", "مثلاً 22:00-06:00. ارسال بکاپ تا شروع این بازه منتظر می‌ماند."), AutoSize = true, ForeColor = SystemColors.GrayText });
         grid.Fill();
 
-        _scheduleKind.SelectedIndexChanged += (_, _) => UpdateScheduleUi();
+        void ShowScheduleFields()
+        {
+            if (_scheduleKind.SelectedItem is not ScheduleKind kind) return;
+            foreach (Control child in grid.Controls)
+            {
+                int row = grid.GetRow(child);
+                if (row == grid.GetRow(days)) child.Visible = kind == ScheduleKind.Weekly;
+                if (row == grid.GetRow(_cron) || row == grid.GetRow(_cron) + 1) child.Visible = kind == ScheduleKind.Cron;
+                if (row == grid.GetRow(_time) || (_targets != null && row == grid.GetRow(_spacing)))
+                    child.Visible = kind is ScheduleKind.Daily or ScheduleKind.Weekly;
+            }
+        }
+        ShowScheduleFields();
+        _scheduleKind.SelectedIndexChanged += (_, _) => { ShowScheduleFields(); UpdateScheduleUi(); };
         _time.ValueChanged += (_, _) => UpdateScheduleUi();
         _cron.TextChanged += (_, _) => UpdateScheduleUi();
         _timeZone.SelectedIndexChanged += (_, _) => UpdateScheduleUi();
@@ -1102,10 +1219,12 @@ internal sealed class DatabasePickerForm : Form
             _list.Items.Add(name, selected.Contains(name, StringComparer.OrdinalIgnoreCase));
         }
 
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 28 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 28 };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 42, Padding = new Padding(6) };
-        buttons.Controls.AddRange([cancel, ok]);
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 115, Height = 34 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 115, Height = 34 };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(10), BackColor = Canvas };
+        Style(ok, true);
+        Style(cancel);
+        buttons.Controls.AddRange([ok, cancel]);
 
         Controls.Add(_list);
         Controls.Add(buttons);

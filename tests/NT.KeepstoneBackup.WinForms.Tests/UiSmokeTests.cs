@@ -181,6 +181,12 @@ public class UiSmokeTests
                     row.Selected = true;
                 Assert.Contains(toolbar.Items.Cast<ToolStripItem>(), item => item.Text == Localizer.T("Edit selected") && item.Enabled);
                 list.SelectedItems.Clear();
+                var filters = panel.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>().ToArray();
+                filters[1].PerformClick();
+                Assert.Single(list.Items.Cast<ListViewItem>());
+                Assert.Equal("SQL Server - accounting", ((BackupJob)list.Items[0].Tag!).Name);
+                filters[0].PerformClick();
+                Assert.Equal(4, list.Items.Count);
                 foreach (TabPage page in tabs.TabPages)
                 {
                     tabs.SelectedTab = page;
@@ -290,22 +296,33 @@ public class UiSmokeTests
         Assert.Equal(jobs.Select(j => j.Schedule.TimeOfDay), editor.ResultJobs.Select(j => j.Schedule.TimeOfDay));
     });
 
-    [Fact]
-    public void Job_editor_tabs_render()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Job_editor_tabs_render(bool persian)
     {
         RunOnSta(() =>
         {
-            var services = SeededServices();
-            using var editor = new JobEditorForm(new BackupJob { Name = "New job" }, services.Destinations, services.Jobs.GetAll()) { ShowInTaskbar = false, Opacity = 0 };
-            editor.Show();
-            var tabs = editor.Controls.OfType<TabControl>().Single();
-            foreach (TabPage page in tabs.TabPages)
+            Localizer.SetLanguage(persian);
+            try
             {
-                tabs.SelectedTab = page;
-                Capture(editor, "job-editor-" + page.Name.Replace(' ', '-').Replace("&", "and"));
-            }
+                var services = SeededServices();
+                using var editor = new JobEditorForm(new BackupJob { Name = "New job" }, services.Destinations, services.Jobs.GetAll()) { ShowInTaskbar = false, Opacity = 0 };
+                editor.Show();
+                var tabs = editor.Controls.OfType<TabControl>().Single();
+                var links = editor.Controls.OfType<Panel>().Single(panel => panel.GetType() == typeof(Panel)).Controls.OfType<Button>().ToArray();
+                Assert.Equal(tabs.TabCount, links.Length);
+                foreach (TabPage page in tabs.TabPages)
+                {
+                    links[tabs.TabPages.IndexOf(page)].PerformClick();
+                    Assert.Same(page, tabs.SelectedTab);
+                    Capture(editor, (persian ? "job-fa-" : "job-editor-") + page.Name.Replace(' ', '-').Replace("&", "and"));
+                }
 
-            editor.Close();
+                editor.Close();
+            }
+            finally { Localizer.SetLanguage(false); }
+
         });
     }
 
