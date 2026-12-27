@@ -15,14 +15,14 @@ internal sealed class PointInTimeRestoreForm : Form
     private readonly IDestinationFactory _destinations;
 
     private readonly ComboBox _database = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly CheckBox _latest = new() { Text = "Latest possible state", AutoSize = true, Checked = true };
+    private readonly ToggleSwitch _latest = new() { Text = "Latest possible state", AutoSize = true, Checked = true };
     private readonly DateTimePicker _pointInTime = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm:ss", Width = 180, Anchor = AnchorStyles.Left, Enabled = false };
-    private readonly ListView _chain = new() { View = View.Details, FullRowSelect = true };
+    private readonly ListView _chain = new DataGridList() { View = View.Details, FullRowSelect = true };
     private readonly TextBox _connection = new();
     private readonly TextBox _newName = new();
     private readonly TextBox _folder = new();
     private readonly TextBox _dataDirectory = new();
-    private readonly CheckBox _replace = new() { Text = "Replace the database if it exists", AutoSize = true };
+    private readonly ToggleSwitch _replace = new() { Text = "Replace the database if it exists", AutoSize = true };
     private readonly TextBox _log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
     private readonly Button _restore;
     private IReadOnlyList<SqlBackupInfo> _plan = [];

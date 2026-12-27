@@ -14,7 +14,7 @@ internal sealed class FeedbackForm : Form
     private readonly TextBox _title = new();
     private readonly TextBox _message = Ui.Multiline(180);
     private readonly TextBox _contact = new();
-    private readonly CheckBox _systemInfo = new() { Text = "Include version and system information", AutoSize = true, Checked = true };
+    private readonly ToggleSwitch _systemInfo = new() { Text = "Include version and system information", AutoSize = true, Checked = true };
     private readonly Label _systemPreview = new() { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(520, 0) };
 
     public FeedbackForm()

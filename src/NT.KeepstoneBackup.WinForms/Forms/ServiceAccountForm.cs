@@ -10,7 +10,7 @@ internal sealed class ServiceAccountForm : Form
     private readonly RadioButton _custom = new() { Text = "Dedicated account or gMSA", AutoSize = true };
     private readonly TextBox _account = new() { PlaceholderText = @"DOMAIN\keepstonebackup-svc or DOMAIN\keepstonebackup-gmsa$" };
     private readonly TextBox _password = new() { UseSystemPasswordChar = true, PlaceholderText = "Leave empty for a gMSA" };
-    private readonly CheckBox _backupOperators = new() { Text = "Add to Backup Operators (read all files without file permissions)", AutoSize = true, Checked = true };
+    private readonly ToggleSwitch _backupOperators = new() { Text = "Add to Backup Operators (read all files without file permissions)", AutoSize = true, Checked = true };
     private readonly TextBox _log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
 
     public ServiceAccountForm()

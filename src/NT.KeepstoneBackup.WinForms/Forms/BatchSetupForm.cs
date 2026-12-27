@@ -38,11 +38,11 @@ internal sealed class BatchSetupForm : Form
     private readonly DateTimePicker _start = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 90, Anchor = AnchorStyles.Left };
     private readonly NumericUpDown _stagger = Ui.Number(0, 240, 15);
     private readonly ComboBox _retention = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420, Anchor = AnchorStyles.Left };
-    private readonly CheckBox _encrypt = new() { Text = "Encrypt the backups (recommended for cloud storage)", AutoSize = true, Checked = true };
+    private readonly ToggleSwitch _encrypt = new() { Text = "Encrypt the backups (recommended for cloud storage)", AutoSize = true, Checked = true };
     private readonly TextBox _password = new() { UseSystemPasswordChar = true };
     private readonly TextBox _passwordConfirm = new() { UseSystemPasswordChar = true };
-    private readonly CheckBox _stored = new() { Text = "I have stored the password in a safe place (without it the backups cannot be restored)", AutoSize = true };
-    private readonly ListView _preview = new() { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable };
+    private readonly ToggleSwitch _stored = new() { Text = "I have stored the password in a safe place (without it the backups cannot be restored)", AutoSize = true };
+    private readonly ListView _preview = new DataGridList() { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable };
     private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(700, 0) };
     private readonly Button _create;
 

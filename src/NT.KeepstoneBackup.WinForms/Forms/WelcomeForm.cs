@@ -16,7 +16,7 @@ public enum WelcomeChoice
 /// <summary>First-run wizard shown while no job exists: four large choices and the service switch.</summary>
 internal sealed class WelcomeForm : Form
 {
-    private readonly CheckBox _installService;
+    private readonly ToggleSwitch _installService;
 
     public WelcomeForm(bool serviceInstalled)
     {
@@ -65,7 +65,7 @@ internal sealed class WelcomeForm : Form
             [],
             '\uE8B5', Color.FromArgb(0xD9, 0x77, 0x06), WelcomeChoice.Import), 1, 1);
 
-        _installService = new CheckBox
+        _installService = new ToggleSwitch
         {
             Text = "Install and start the KeepstoneBackup service now (runs the backups)",
             AutoSize = true,

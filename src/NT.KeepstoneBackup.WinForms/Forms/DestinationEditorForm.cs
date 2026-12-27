@@ -9,7 +9,7 @@ internal sealed class DestinationEditorForm : Form
 {
     private readonly IDestinationFactory _factory;
     private readonly TextBox _name = new();
-    private readonly CheckBox _enabled = new() { Text = "Enabled", AutoSize = true };
+    private readonly ToggleSwitch _enabled = new() { Text = "Enabled", AutoSize = true };
     private readonly NumericUpDown _limit = Ui.Number(0, 10_000_000);
     private readonly ComboBox _kind;
     private readonly PropertyGrid _grid = new() { ToolbarVisible = false, PropertySort = PropertySort.Categorized, HelpVisible = true };

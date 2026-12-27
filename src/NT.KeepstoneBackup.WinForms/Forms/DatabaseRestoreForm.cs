@@ -11,7 +11,7 @@ internal sealed class DatabaseRestoreForm : Form
     private readonly TextBox _connection = new();
     private readonly TextBox _database = new();
     private readonly TextBox _dataDirectory = new();
-    private readonly CheckBox _replace = new() { Text = "Replace the database if it exists", AutoSize = true };
+    private readonly ToggleSwitch _replace = new() { Text = "Replace the database if it exists", AutoSize = true };
     private readonly TextBox _tool = new();
     private readonly TextBox _fromDatabase = new();
     private readonly Label _mode = new() { AutoSize = true, Font = new Font(SystemFonts.DefaultFont, FontStyle.Bold) };

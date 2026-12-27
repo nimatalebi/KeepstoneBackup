@@ -16,13 +16,13 @@ internal sealed class RestoreForm : Form
     private readonly RadioButton _fromFile = new() { Text = "From a backup file on this computer or network", AutoSize = true };
     private readonly ComboBox _job = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _destination = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly ListView _backups = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
+    private readonly ListView _backups = new DataGridList() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
     private readonly TextBox _file = new();
     private readonly TextBox _target = new();
     private readonly TextBox _password = new() { UseSystemPasswordChar = true };
     private readonly TextBox _keyFile = new();
-    private readonly CheckBox _overwrite = new() { Text = "Overwrite existing files", AutoSize = true };
-    private readonly CheckBox _verify = new() { Text = "Verify SHA-256 checksum", AutoSize = true, Checked = true };
+    private readonly ToggleSwitch _overwrite = new() { Text = "Overwrite existing files", AutoSize = true };
+    private readonly ToggleSwitch _verify = new() { Text = "Verify SHA-256 checksum", AutoSize = true, Checked = true };
     private readonly TextBox _log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
     private readonly Button _run;
     private readonly Button _database;

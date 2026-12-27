@@ -18,42 +18,42 @@ internal sealed class JobEditorForm : Form
     // General
     private readonly TextBox _name = new();
     private readonly TextBox _description = new();
-    private readonly CheckBox _enabled = new() { Text = "Enabled (run on schedule)", AutoSize = true };
+    private readonly ToggleSwitch _enabled = new() { Text = "Enabled (run on schedule)", AutoSize = true };
     private readonly ComboBox _runAfter = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly IReadOnlyList<BackupJob> _otherJobs;
 
     // Schedule
     private readonly ComboBox _scheduleKind;
     private readonly DateTimePicker _time = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 100, Anchor = AnchorStyles.Left };
-    private readonly CheckBox[] _days = Enum.GetValues<DayOfWeek>().Select(d => new CheckBox { Text = d.ToString()[..3], Tag = d, AutoSize = true }).ToArray();
+    private readonly ToggleSwitch[] _days = Enum.GetValues<DayOfWeek>().Select(d => new ToggleSwitch { Text = d.ToString()[..3], Tag = d, AutoSize = true }).ToArray();
     private readonly TextBox _cron = new();
     private readonly ComboBox _timeZone = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _nextRuns = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
     private readonly TextBox _uploadWindow = new() { Width = 140, Anchor = AnchorStyles.Left };
-    private readonly CheckBox _catchUp = new() { Text = "Run a missed backup when the computer or service starts again", AutoSize = true };
+    private readonly ToggleSwitch _catchUp = new() { Text = "Run a missed backup when the computer or service starts again", AutoSize = true };
 
     // Source
     private readonly ComboBox _sourceKind;
     private readonly Panel _sourceHost = new() { Dock = DockStyle.Fill };
     private readonly TextBox _filePaths = Ui.Multiline(120);
     private readonly TextBox _fileExcludes = Ui.Multiline(70);
-    private readonly CheckBox _fileRecursive = new() { Text = "Include subfolders", AutoSize = true };
-    private readonly CheckBox _fileSkipLocked = new() { Text = "Skip locked files instead of failing", AutoSize = true };
-    private readonly CheckBox _fileVss = new() { Text = "Use Volume Shadow Copy (back up open and locked files consistently)", AutoSize = true };
-    private readonly CheckBox _fileIncremental = new() { Text = "Incremental: only back up files changed since the previous backup", AutoSize = true };
+    private readonly ToggleSwitch _fileRecursive = new() { Text = "Include subfolders", AutoSize = true };
+    private readonly ToggleSwitch _fileSkipLocked = new() { Text = "Skip locked files instead of failing", AutoSize = true };
+    private readonly ToggleSwitch _fileVss = new() { Text = "Use Volume Shadow Copy (back up open and locked files consistently)", AutoSize = true };
+    private readonly ToggleSwitch _fileIncremental = new() { Text = "Incremental: only back up files changed since the previous backup", AutoSize = true };
     private readonly NumericUpDown _fileFullEvery = Ui.Number(0, 365, 7);
     private readonly TextBox _sqlConnection = new();
     private readonly TextBox _sqlDatabases = Ui.Multiline(90);
     private readonly TextBox _sqlBackupDirectory = new();
     private readonly ComboBox _sqlBackupType = Ui.EnumCombo(NT.KeepstoneBackup.Core.Sources.SqlBackupType.Full);
-    private readonly CheckBox _sqlCopyOnly = new() { Text = "COPY_ONLY full backup (leaves the server's own backup chain untouched)", AutoSize = true };
-    private readonly CheckBox _sqlVerify = new() { Text = "Verify backup (RESTORE VERIFYONLY WITH CHECKSUM)", AutoSize = true };
-    private readonly CheckBox _sqlCompression = new() { Text = "Use SQL Server native compression (not on Express)", AutoSize = true };
+    private readonly ToggleSwitch _sqlCopyOnly = new() { Text = "COPY_ONLY full backup (leaves the server's own backup chain untouched)", AutoSize = true };
+    private readonly ToggleSwitch _sqlVerify = new() { Text = "Verify backup (RESTORE VERIFYONLY WITH CHECKSUM)", AutoSize = true };
+    private readonly ToggleSwitch _sqlCompression = new() { Text = "Use SQL Server native compression (not on Express)", AutoSize = true };
     private readonly NumericUpDown _sqlTimeout = Ui.Number(0, 86_400);
     private readonly TextBox _mongoTool = new();
     private readonly TextBox _mongoConnection = new();
     private readonly TextBox _mongoDatabase = new();
-    private readonly CheckBox _mongoOplog = new() { Text = "Use --oplog (replica set, full dump only)", AutoSize = true };
+    private readonly ToggleSwitch _mongoOplog = new() { Text = "Use --oplog (replica set, full dump only)", AutoSize = true };
     private readonly TextBox _mongoExtra = new();
     private readonly Control _filesPanel;
     private readonly Control _sqlPanel;
@@ -61,20 +61,20 @@ internal sealed class JobEditorForm : Form
 
     // Processing
     private readonly ComboBox _compression;
-    private readonly CheckBox _encrypt = new() { Text = "Encrypt archive with AES-256", AutoSize = true };
+    private readonly ToggleSwitch _encrypt = new() { Text = "Encrypt archive with AES-256", AutoSize = true };
     private readonly TextBox _password = new() { UseSystemPasswordChar = true };
     private readonly TextBox _passwordConfirm = new() { UseSystemPasswordChar = true };
-    private readonly CheckBox _verify = new() { Text = "Verify archive before uploading", AutoSize = true };
-    private readonly CheckBox _dedup = new() { Text = "Deduplicate: upload only new data in chunks (incremental forever)", AutoSize = true };
+    private readonly ToggleSwitch _verify = new() { Text = "Verify archive before uploading", AutoSize = true };
+    private readonly ToggleSwitch _dedup = new() { Text = "Deduplicate: upload only new data in chunks (incremental forever)", AutoSize = true };
     private readonly TextBox _keyFile = new();
     private readonly ComboBox _encryptionMode = Ui.EnumCombo(EncryptionMode.Password);
     private readonly Label _publicKeyInfo = new() { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(600, 0) };
     private string? _publicKeyPem;
     private readonly NumericUpDown _splitSize = Ui.Number(0, 1_000_000);
-    private readonly CheckBox _recoveryConfirmed = new() { Text = "I have stored the password / key file in a safe place (e.g. printed recovery sheet)", AutoSize = true };
+    private readonly ToggleSwitch _recoveryConfirmed = new() { Text = "I have stored the password / key file in a safe place (e.g. printed recovery sheet)", AutoSize = true };
 
     // Destinations
-    private readonly ListView _destinations = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
+    private readonly ListView _destinations = new DataGridList() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
 
     // Retention / retry / notifications
     private readonly NumericUpDown _keepLast = Ui.Number(0, 10_000);
@@ -86,23 +86,23 @@ internal sealed class JobEditorForm : Form
     private readonly NumericUpDown _maxAttempts = Ui.Number(1, 20);
     private readonly NumericUpDown _retryDelay = Ui.Number(0, 3_600);
     private readonly NumericUpDown _backoff = Ui.Number(1, 10, decimals: 1);
-    private readonly CheckBox _notifySuccess = new() { Text = "On success", AutoSize = true };
-    private readonly CheckBox _notifyFailure = new() { Text = "On failure", AutoSize = true };
+    private readonly ToggleSwitch _notifySuccess = new() { Text = "On success", AutoSize = true };
+    private readonly ToggleSwitch _notifyFailure = new() { Text = "On failure", AutoSize = true };
     private readonly TextBox _notifyEmail = new();
     private readonly NumericUpDown _staleHours = Ui.Number(0, 24 * 90);
     private readonly TextBox _healthUrl = new();
 
     // Restore drill
-    private readonly CheckBox _drillEnabled = new() { Text = "Run automatic restore drills", AutoSize = true };
+    private readonly ToggleSwitch _drillEnabled = new() { Text = "Run automatic restore drills", AutoSize = true };
     private readonly NumericUpDown _drillDays = Ui.Number(1, 365, 7);
-    private readonly CheckBox _drillSql = new() { Text = "SQL Server: restore into a temporary database and run DBCC CHECKDB", AutoSize = true };
-    private readonly CheckBox _drillMongo = new() { Text = "MongoDB: validate the dump with mongorestore --dryRun", AutoSize = true };
+    private readonly ToggleSwitch _drillSql = new() { Text = "SQL Server: restore into a temporary database and run DBCC CHECKDB", AutoSize = true };
+    private readonly ToggleSwitch _drillMongo = new() { Text = "MongoDB: validate the dump with mongorestore --dryRun", AutoSize = true };
 
     // Hooks
     private readonly TextBox _preCommand = Ui.Multiline(60);
     private readonly TextBox _postCommand = Ui.Multiline(60);
     private readonly NumericUpDown _hookTimeout = Ui.Number(1, 86_400, 300);
-    private readonly CheckBox _abortOnPre = new() { Text = "Fail the backup when the pre-command fails", AutoSize = true };
+    private readonly ToggleSwitch _abortOnPre = new() { Text = "Fail the backup when the pre-command fails", AutoSize = true };
 
     private readonly NumericUpDown _spacing = new() { Maximum = 1439, Width = 90, Anchor = AnchorStyles.Left };
     private readonly IReadOnlyList<BackupJob>? _targets;
@@ -393,7 +393,7 @@ internal sealed class JobEditorForm : Form
         }
         Shown += (_, _) => RefreshLinks();
         _tabs.SelectedIndexChanged += (_, _) => RefreshLinks();
-        var chain = new CheckBox { Text = T("Start after another job succeeds", "اجرا پس از موفقیت جاب دیگر"),
+        var chain = new ToggleSwitch { Text = T("Start after another job succeeds", "اجرا پس از موفقیت جاب دیگر"),
             AutoSize = true, Checked = Job.RunAfterJobId != null, Padding = new Padding(0, 12, 0, 0) };
         grid.Row(null, chain);
         grid.Row(null, _runAfter);

@@ -15,9 +15,9 @@ namespace NT.KeepstoneBackup.WinForms.Forms;
 internal sealed partial class MainForm : Form
 {
     private readonly AppServices _services;
-    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
-    private readonly ListView _jobs = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = true, Dock = DockStyle.Fill };
-    private readonly ListView _history = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Dock = DockStyle.Fill };
+    private readonly TabControl _tabs = new NavigationTabs(true) { Dock = DockStyle.Fill };
+    private readonly ListView _jobs = new DataGridList(1) { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = true, Dock = DockStyle.Fill };
+    private readonly ListView _history = new DataGridList(3) { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, Dock = DockStyle.Fill };
     private readonly TextBox _runLog = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, Font = new Font(FontFamily.GenericMonospace, 9) };
     private readonly ComboBox _historyFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly ComboBox _historyStatus = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
@@ -29,30 +29,30 @@ internal sealed partial class MainForm : Form
     private readonly NumericUpDown _maxConcurrent = Ui.Number(1, 16);
     private readonly TextBox _staging = new();
     private readonly NumericUpDown _historyDays = Ui.Number(0, 36_500);
-    private readonly CheckBox _requireConfirmation = new() { Text = "Ask for my Windows password before restores, deletions, exports with secrets and service changes", AutoSize = true };
-    private readonly CheckBox _pauseMetered = new() { Text = "Hold uploads while the internet connection is metered", AutoSize = true };
-    private readonly CheckBox _metricsEnabled = new() { Text = "Expose Prometheus metrics (/metrics)", AutoSize = true };
+    private readonly ToggleSwitch _requireConfirmation = new() { Text = "Ask for my Windows password before restores, deletions, exports with secrets and service changes", AutoSize = true };
+    private readonly ToggleSwitch _pauseMetered = new() { Text = "Hold uploads while the internet connection is metered", AutoSize = true };
+    private readonly ToggleSwitch _metricsEnabled = new() { Text = "Expose Prometheus metrics (/metrics)", AutoSize = true };
     private readonly NumericUpDown _metricsPort = new() { Minimum = 1, Maximum = 65_535, Width = 100 };
-    private readonly CheckBox _metricsRemote = new() { Text = "Allow access from other computers (needs a firewall rule)", AutoSize = true };
+    private readonly ToggleSwitch _metricsRemote = new() { Text = "Allow access from other computers (needs a firewall rule)", AutoSize = true };
     private readonly TextBox _otlpEndpoint = new() { PlaceholderText = "http://otel-collector:4317" };
-    private readonly CheckBox _checkUpdates = new() { Text = "Check for new versions on GitHub once a day", AutoSize = true };
-    private readonly CheckBox _prereleaseUpdates = new() { Text = "Include pre-release versions", AutoSize = true };
+    private readonly ToggleSwitch _checkUpdates = new() { Text = "Check for new versions on GitHub once a day", AutoSize = true };
+    private readonly ToggleSwitch _prereleaseUpdates = new() { Text = "Include pre-release versions", AutoSize = true };
     private readonly ComboBox _uiLanguage = Ui.EnumCombo(UiLanguage.Auto);
     private readonly ComboBox _uiTheme = Ui.EnumCombo(UiTheme.System);
     private readonly ToolStripStatusLabel _updateStatus = new() { IsLink = true, Visible = false };
     private Core.Updates.ReleaseInfo? _availableUpdate;
-    private readonly CheckBox _smtpEnabled = new() { Text = "Enable e-mail notifications", AutoSize = true };
+    private readonly ToggleSwitch _smtpEnabled = new() { Text = "Enable e-mail notifications", AutoSize = true };
     private readonly TextBox _smtpHost = new();
     private readonly NumericUpDown _smtpPort = Ui.Number(1, 65_535, 587);
-    private readonly CheckBox _smtpSsl = new() { Text = "Use SSL/TLS", AutoSize = true };
+    private readonly ToggleSwitch _smtpSsl = new() { Text = "Use SSL/TLS", AutoSize = true };
     private readonly TextBox _smtpUser = new();
     private readonly TextBox _smtpPassword = new() { UseSystemPasswordChar = true };
     private readonly TextBox _smtpFrom = new();
-    private readonly CheckBox _summaryEnabled = new() { Text = "Send a weekly summary", AutoSize = true };
+    private readonly ToggleSwitch _summaryEnabled = new() { Text = "Send a weekly summary", AutoSize = true };
     private readonly TextBox _summaryRecipients = new();
     private readonly ComboBox _summaryDay = Ui.EnumCombo(DayOfWeek.Monday);
     private readonly NumericUpDown _summaryHour = Ui.Number(0, 23, 8);
-    private readonly ListView _channels = new() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
+    private readonly ListView _channels = new DataGridList() { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
     private List<NotificationChannel> _channelList = [];
 
     private List<BackupJob> _jobList = [];
@@ -86,7 +86,6 @@ internal sealed partial class MainForm : Form
         _auditPage = CreatePage("Audit", BuildAuditTab());
         _servicePage = CreatePage("Service", BuildServiceTab());
         _settingsPage = CreatePage("Settings", BuildSettingsTab());
-        _tabs.Padding = new Point(13, 6);
         _tabs.TabPages.AddRange([_dashboardPage, _jobsPage, _historyPage, _auditPage, _servicePage, _settingsPage]);
         _tabs.SelectedIndexChanged += (_, _) => RefreshCurrentTab();
         KeyPreview = true;
@@ -314,7 +313,6 @@ internal sealed partial class MainForm : Form
         _jobs.Columns.Add("Last run", 130);
         _jobs.Columns.Add("Destinations", 145);
         _jobs.Columns.Add("Source", 100);
-        _jobs.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(28));
         _jobs.BorderStyle = BorderStyle.None;
         _jobs.ShowItemToolTips = true;
         _jobs.DoubleClick += (_, _) => { if (SelectedGroup is Guid id) ToggleGroup(id); else EditJob(); };
@@ -551,7 +549,7 @@ internal sealed partial class MainForm : Form
                 if (!headers.ContainsKey(group.Id))
                 {
                     var arrow = _collapsed.Contains(group.Id) ? "▶" : "▼";
-                    var header = new ListViewItem(new[] { $"{arrow}  {group.Name}", "", "" })
+                    var header = new ListViewItem(new[] { $"{arrow}  {group.Name}", "", "", "", "", "", "" })
                     {
                         Tag = group.Id, Selected = selection.Contains(group.Id), BackColor = ManagerStyle.Tint, Font = _groupFont,
                         ForeColor = ManagerStyle.Accent, ToolTipText = Localizer.T("Double-click to expand or collapse. Enter to edit.")
@@ -953,7 +951,6 @@ internal sealed partial class MainForm : Form
         _history.Columns.Add("File", 230);
         _history.Columns.Add("Message", 400);
         _history.SelectedIndexChanged += (_, _) => ShowRunLog();
-        _history.SmallImageList = Glyphs.StateImages(LogicalToDeviceUnits(28));
         _historyFilter.SelectedIndexChanged += (_, _) => RefreshHistory();
         _historyStatus.Items.AddRange(["All runs", "Failures and warnings", "Successful"]);
         _historyStatus.Format += (_, e) => e.Value = Localizer.T((string)e.ListItem!);
@@ -1079,11 +1076,10 @@ internal sealed partial class MainForm : Form
 
     // ---------------------------------------------------------------- Audit
 
-    private readonly ListView _audit = new() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
+    private readonly ListView _audit = new DataGridList() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
 
     private Control BuildAuditTab()
     {
-        _audit.SmallImageList = new ImageList { ImageSize = new Size(1, LogicalToDeviceUnits(28)) };
         _audit.BorderStyle = _history.BorderStyle = BorderStyle.None;
         _audit.Columns.Add("When", 140);
         _audit.Columns.Add("User", 170);
@@ -1118,8 +1114,8 @@ internal sealed partial class MainForm : Form
     // ---------------------------------------------------------------- Dashboard
 
     private readonly ActivityChart _activity = new();
-    private readonly ListView _dashboardJobs = new() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
-    private readonly ListView _dashboardDestinations = new() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
+    private readonly ListView _dashboardJobs = new DataGridList(1) { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
+    private readonly ListView _dashboardDestinations = new DataGridList() { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill };
 
     private Control BuildDashboardTab()
     {
@@ -1141,13 +1137,12 @@ internal sealed partial class MainForm : Form
         _dashboardDestinations.Columns.Add("Jobs", 60);
         _dashboardDestinations.Columns.Add("Stored (est.)", 120);
 
-        var details = new TabControl { Dock = DockStyle.Fill, Padding = new Point(15, 6) };
+        var details = new NavigationTabs(false) { Dock = DockStyle.Fill };
         details.TabPages.Add(CreatePage("Jobs", _dashboardJobs));
         details.TabPages.Add(CreatePage("Destinations", _dashboardDestinations));
         foreach (var list in new[] { _dashboardJobs, _dashboardDestinations })
         {
             list.BorderStyle = BorderStyle.None;
-            list.SmallImageList = new ImageList { ImageSize = new Size(1, LogicalToDeviceUnits(30)) };
         }
 
         var note = new Label
@@ -1203,6 +1198,14 @@ internal sealed partial class MainForm : Form
             item.Tag = stats.Job;
             item.Selected = selected.Contains(stats.Job.Id);
             item.UseItemStyleForSubItems = false;
+            item.ImageKey = (today.State(stats.Job.Id) switch
+            {
+                DailyState.Success => JobState.Ok,
+                DailyState.Failed => JobState.Failed,
+                DailyState.Attention => JobState.Warning,
+                DailyState.Running => JobState.Running,
+                _ => JobState.Never
+            }).ToString();
             item.SubItems[1].ForeColor = ActivityChart.Colors[(int)today.State(stats.Job.Id)];
             _dashboardJobs.Items.Add(item);
         }
