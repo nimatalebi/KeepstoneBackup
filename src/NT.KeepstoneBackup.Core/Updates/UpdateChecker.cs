@@ -133,7 +133,7 @@ public static class UpdateChecker
 
     /// <summary>Downloads the installer and verifies it against SHA256SUMS.txt. Returns the local path.</summary>
     /// <exception cref="InvalidDataException">The checksum is missing or does not match.</exception>
-    public static async Task<string> DownloadAsync(HttpClient http, ReleaseInfo release, string folder, IProgress<string>? status, CancellationToken cancellationToken)
+    public static async Task<string> DownloadAsync(HttpClient http, ReleaseInfo release, string folder, IProgress<string>? status, CancellationToken cancellationToken, IProgress<int>? percent = null)
     {
         if (release.InstallerUrl is null || release.ChecksumsUrl is null || release.InstallerName is null)
         {
@@ -148,10 +148,24 @@ public static class UpdateChecker
 
         var path = Path.Combine(folder, Path.GetFileName(release.InstallerName));
         status?.Report($"Downloading {release.InstallerName}...");
-        await using (var input = await http.GetStreamAsync(release.InstallerUrl, cancellationToken))
+        using var response = await http.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
         await using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            await input.CopyToAsync(output, cancellationToken);
+            var buffer = new byte[81920];
+            int last = -1;
+            int count;
+            while ((count = await input.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                if (response.Content.Headers.ContentLength is long total && total > 0)
+                {
+                    int current = (int)Math.Min(100, output.Position * 100 / total);
+                    if (current != last) percent?.Report(current);
+                    last = current;
+                }
+            }
         }
 
         var actual = await Checksum.Sha256Async(path, cancellationToken);

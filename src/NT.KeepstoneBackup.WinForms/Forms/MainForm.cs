@@ -130,6 +130,7 @@ internal sealed partial class MainForm : Form
             RefreshServiceStatus();
             RefreshTray();
             _timer.Start();
+            _updateTimer.Start();
             _ = CheckForUpdatesAsync(manual: false);
         };
         Shown += (_, _) =>
@@ -151,12 +152,24 @@ internal sealed partial class MainForm : Form
                 Hide();
             }
         };
+        _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
+        Disposed += (_, _) => _updateTimer.Dispose();
         FormClosed += (_, _) => { _tray.Dispose(); _groupFont.Dispose(); };
         FormClosing += (_, _) => SaveLayout();
     }
 
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 60 * 60 * 1000 };
+    private readonly ToolStripButton _updateButton = new() { Name = "CheckUpdates", Alignment = ToolStripItemAlignment.Right };
+    private bool _checkingUpdates;
+
+    private string UpdateCaption => _availableUpdate is { } release
+        ? ManagerStyle.T($"Update to {release.Version}", $"به‌روزرسانی به {release.Version}")
+        : ManagerStyle.T("Check for updates", "بررسی به‌روزرسانی");
+
     private async Task CheckForUpdatesAsync(bool manual)
     {
+        if (_checkingUpdates || IsDisposed) return;
+        _checkingUpdates = true;
         try
         {
             var settings = _services.Settings.Get();
@@ -170,20 +183,25 @@ internal sealed partial class MainForm : Form
                 }
             }
 
-            _services.Settings.SetValue("update-check", DateTimeOffset.UtcNow.ToString("O"));
+            _updateButton.Enabled = false;
+            _updateButton.Text = ManagerStyle.T("Checking GitHub...", "در حال بررسی گیت‌هاب...");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var release = await Core.Updates.UpdateChecker.CheckAsync(SharedHttp.Client, KeepstoneBackupInfo.Version, settings.IncludePrereleaseUpdates, timeout.Token);
+            if (IsDisposed) return;
+            _services.Settings.SetValue("update-check", DateTimeOffset.UtcNow.ToString("O"));
+            _availableUpdate = release;
             if (release is null)
             {
+                _updateStatus.Visible = false;
                 if (manual)
                 {
-                    Dialogs.Info(this, $"KeepstoneBackup {KeepstoneBackupInfo.Version} is the latest version.");
+                    Dialogs.Info(this, ManagerStyle.T($"KeepstoneBackup {KeepstoneBackupInfo.Version} is the latest version.",
+                        $"نسخهٔ {KeepstoneBackupInfo.Version} به‌روز است."));
                 }
 
                 return;
             }
 
-            _availableUpdate = release;
             _updateStatus.Text = $"Update available: {release.Version}";
             _updateStatus.Visible = true;
             if (manual)
@@ -193,9 +211,18 @@ internal sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            if (manual)
+            if (manual && !IsDisposed)
             {
-                Dialogs.Error(this, $"Could not check for updates: {ex.Message}");
+                Dialogs.Error(this, ManagerStyle.T($"Could not check for updates: {ex.Message}", $"بررسی به‌روزرسانی انجام نشد. {ex.Message}"));
+            }
+        }
+        finally
+        {
+            _checkingUpdates = false;
+            if (!IsDisposed)
+            {
+                _updateButton.Text = UpdateCaption;
+                _updateButton.Enabled = true;
             }
         }
     }
@@ -273,7 +300,17 @@ internal sealed partial class MainForm : Form
             form.ShowDialog(this);
         });
 
-        menu.Items.AddRange([file, tools, help]);
+        _updateButton.Text = UpdateCaption;
+        _updateButton.Image = Glyphs.Icon(Glyphs.Refresh, color: ManagerStyle.Accent);
+        _updateButton.ForeColor = ManagerStyle.Accent;
+        _updateButton.BackColor = ManagerStyle.Tint;
+        _updateButton.Padding = new Padding(6, 1, 6, 1);
+        _updateButton.Click += async (_, _) =>
+        {
+            if (_availableUpdate is { } release) ShowUpdate(release);
+            else await CheckForUpdatesAsync(manual: true);
+        };
+        menu.Items.AddRange([file, tools, help, _updateButton]);
         return menu;
     }
 

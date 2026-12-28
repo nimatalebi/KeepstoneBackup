@@ -10,6 +10,8 @@ internal sealed class ToggleSwitch : CheckBox
     public ToggleSwitch()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        UseVisualStyleBackColor = false;
+        SetStyle(ControlStyles.Opaque, true);
         Cursor = Cursors.Hand;
     }
 
@@ -29,6 +31,10 @@ internal sealed class ToggleSwitch : CheckBox
     {
         int U(int n) => LogicalToDeviceUnits(n);
         var g = e.Graphics;
+        // A custom-painted CheckBox cannot rely on the themed background in a buffered grid.
+        Control? surface = this;
+        while (surface is not null && surface.BackColor.A != 255) surface = surface.Parent;
+        g.Clear(surface?.BackColor ?? SystemColors.Window);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         bool rtl = RightToLeft == RightToLeft.Yes;
         var track = new Rectangle(rtl ? Width - Padding.Right - U(38) : Padding.Left + U(2),

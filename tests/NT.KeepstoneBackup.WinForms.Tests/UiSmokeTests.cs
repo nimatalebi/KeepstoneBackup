@@ -14,6 +14,36 @@ public class UiSmokeTests
 {
     private static readonly string Screenshots = Path.Combine(AppContext.BaseDirectory, "screenshots");
 
+    [Fact]
+    public void Switch_repaints_the_entire_row() => RunOnSta(() =>
+    {
+        using var toggle = new ToggleSwitch { Size = new Size(420, 26), BackColor = Color.White, Text = "SMTP" };
+        using var bitmap = new Bitmap(toggle.Width, toggle.Height);
+        foreach (bool state in new[] { false, true })
+        {
+            toggle.Checked = state;
+            toggle.DrawToBitmap(bitmap, toggle.ClientRectangle);
+            Assert.Equal(Color.White.ToArgb(), bitmap.GetPixel(300, 12).ToArgb());
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Update_dialog_renders(bool persian) => RunOnSta(() =>
+    {
+        Localizer.SetLanguage(persian);
+        try
+        {
+            using var form = new UpdateForm(new Core.Updates.ReleaseInfo("2.0.0", "v2.0.0",
+                KeepstoneBackupInfo.RepositoryUrl, "Release notes", false, null, null, null))
+            { ShowInTaskbar = false, Opacity = 0 };
+            form.Show();
+            Capture(form, $"update-{persian}");
+        }
+        finally { Localizer.SetLanguage(false); }
+    });
+
     private static void RunOnSta(Action action)
     {
         lock (Problems)
@@ -164,6 +194,7 @@ public class UiSmokeTests
                 var services = SeededServices();
                 using var main = new MainForm(services) { ShowInTaskbar = false, Opacity = 0, Size = new Size(1280, 800), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };
                 main.Show();
+                Assert.IsType<ToolStripButton>(main.Controls.OfType<MenuStrip>().Single().Items["CheckUpdates"]);
                 var tabs = main.Controls.OfType<TabControl>().Single();
                 tabs.SelectedTab = tabs.TabPages["Jobs"];
                 var panel = tabs.SelectedTab!.Controls.OfType<Panel>().Single();
