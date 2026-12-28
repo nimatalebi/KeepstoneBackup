@@ -8,8 +8,25 @@ using NT.KeepstoneBackup.Core.Security;
 
 namespace NT.KeepstoneBackup.Core.Engine;
 
+public enum ExportPhase { Preparing, Downloading, Verifying, WritingZip, Finalizing, Saved }
+
+public sealed record ExportProgress(int JobNumber, int JobCount, string JobName, ExportPhase Phase,
+    string? FileName = null, long Bytes = 0, long TotalBytes = 0);
+
 public sealed class LatestBackupExport(IDestinationFactory factory, RunRepository runs)
 {
+    private sealed class Transfer(Action<long> publish) : IProgress<long>
+    {
+        private long _next;
+        public void Report(long value)
+        {
+            long now = Environment.TickCount64;
+            if (now < _next) return;
+            _next = now + 100;
+            publish(value);
+        }
+    }
+
     private static string ShortName(BackupJob job)
     {
         var name = job.Name.Split(" - ", 2).Last();
@@ -21,12 +38,14 @@ public sealed class LatestBackupExport(IDestinationFactory factory, RunRepositor
         date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "_" +
         string.Join("_", jobs.Take(7).Select(ShortName)) + (jobs.Count > 7 ? $"_+{jobs.Count - 7}" : "") + ".zip";
 
-    public async Task ExportAsync(IReadOnlyList<BackupJob> jobs, string output, IProgress<string>? progress, CancellationToken ct)
+    public async Task ExportAsync(IReadOnlyList<BackupJob> jobs, string output, IProgress<string>? progress, CancellationToken ct,
+        IProgress<ExportProgress>? details = null)
     {
         if (jobs.Count == 0) throw new ArgumentException("Select at least one job.");
         var temporary = output + "." + Guid.NewGuid().ToString("N") + ".partial";
         try
         {
+            var buffer = new byte[128 * 1024];
             await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
             {
@@ -38,13 +57,26 @@ public sealed class LatestBackupExport(IDestinationFactory factory, RunRepositor
                     var folder = Directory.CreateTempSubdirectory("ks-export-");
                     try
                     {
-                        await StageAsync(job, folder.FullName, progress, ct);
-                        foreach (var file in folder.EnumerateFiles())
+                        void Report(ExportPhase phase, string? file = null, long bytes = 0, long total = 0) =>
+                            details?.Report(new(i + 1, jobs.Count, job.Name, phase, file, bytes, total));
+                        Report(ExportPhase.Preparing);
+                        await StageAsync(job, folder.FullName, progress, ct, Report);
+                        var files = folder.GetFiles();
+                        long total = files.Sum(f => f.Length), written = 0;
+                        Report(ExportPhase.WritingZip, total: total);
+                        var meter = new Transfer(bytes => Report(ExportPhase.WritingZip, null, bytes, total));
+                        foreach (var file in files)
                         {
                             var entry = zip.CreateEntry($"{i + 1:00}-{ShortName(job)}/{file.Name}", CompressionLevel.NoCompression);
                             await using var input = file.OpenRead();
                             await using var dest = entry.Open();
-                            await input.CopyToAsync(dest, ct);
+                            int count;
+                            while ((count = await input.ReadAsync(buffer, ct)) > 0)
+                            {
+                                await dest.WriteAsync(buffer.AsMemory(0, count), ct);
+                                written += count;
+                                meter.Report(written);
+                            }
                         }
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
@@ -53,14 +85,17 @@ public sealed class LatestBackupExport(IDestinationFactory factory, RunRepositor
                     }
                     finally { folder.Delete(true); }
                 }
+                details?.Report(new(jobs.Count, jobs.Count, jobs[^1].Name, ExportPhase.Finalizing));
             }
             ct.ThrowIfCancellationRequested();
             File.Move(temporary, output);
+            details?.Report(new(jobs.Count, jobs.Count, jobs[^1].Name, ExportPhase.Saved));
         }
         finally { File.Delete(temporary); }
     }
 
-    private async Task StageAsync(BackupJob job, string folder, IProgress<string>? progress, CancellationToken ct)
+    private async Task StageAsync(BackupJob job, string folder, IProgress<string>? progress, CancellationToken ct,
+        Action<ExportPhase, string?, long, long> report)
     {
         var run = runs.LastBackup(job.Id) ?? throw new InvalidOperationException("No successful backup in history.");
         var name = run.FileName!;
@@ -75,18 +110,26 @@ public sealed class LatestBackupExport(IDestinationFactory factory, RunRepositor
             try
             {
                 await using var target = factory.Create(d);
-                var names = (await target.ListAsync(ct)).Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in await target.ListAsync(ct)) sizes[file.Name] = file.Size;
+                var names = sizes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                IProgress<long> Download(string file)
+                {
+                    long size = sizes.GetValueOrDefault(file);
+                    report(ExportPhase.Downloading, file, 0, size);
+                    return new Transfer(bytes => report(ExportPhase.Downloading, file, bytes, size));
+                }
                 if (DedupEngine.IsSnapshot(name))
                 {
                     var path = Path.Combine(folder, name);
-                    await target.DownloadAsync(name, path, null, ct);
+                    await target.DownloadAsync(name, path, Download(name), ct);
                     var secret = job.Processing.Encrypt ? EncryptionSecret.Resolve(job.Processing) : null;
                     var snapshot = await DedupSnapshot.ReadAsync(path, DedupEngine.KeyCache(secret), ct);
                     foreach (var pack in snapshot.Packs)
                     {
                         if (!DedupEngine.IsPack(prefix, pack) || pack.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
                             throw new InvalidDataException("Invalid pack name.");
-                        await target.DownloadAsync(pack, Path.Combine(folder, pack), null, ct);
+                        await target.DownloadAsync(pack, Path.Combine(folder, pack), Download(pack), ct);
                     }
                     return;
                 }
@@ -107,7 +150,8 @@ public sealed class LatestBackupExport(IDestinationFactory factory, RunRepositor
                 }
                 foreach (var item in chain)
                 {
-                    var path = await RestoreService.DownloadBackupAsync(target, names, item.Name, d.Name, folder, progress, ct);
+                    var path = await RestoreService.DownloadBackupAsync(target, names, item.Name, d.Name, folder, progress, ct, Download);
+                    report(ExportPhase.Verifying, item.Name, 0, 0);
                     var hash = await Checksum.Sha256Async(path, ct);
                     var sidecar = path + Checksum.SidecarExtension;
                     if (File.Exists(sidecar))

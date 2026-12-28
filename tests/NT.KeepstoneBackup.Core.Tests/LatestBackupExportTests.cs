@@ -40,6 +40,12 @@ public class LatestBackupExportTests : IDisposable
         return path;
     }
 
+    private sealed class Recorder : IProgress<ExportProgress>
+    {
+        public List<ExportProgress> Values { get; } = [];
+        public void Report(ExportProgress value) => Values.Add(value);
+    }
+
     [Fact]
     public async Task Exports_only_selected_latest_and_ignores_failed_runs_and_drills()
     {
@@ -51,7 +57,15 @@ public class LatestBackupExportTests : IDisposable
         var name = LatestBackupExport.SuggestedName(chosen, new DateTime(2026, 12, 21));
         Assert.Equal("2026-12-21_db2_db5.zip", name);
         var output = _temp.Combine(name);
-        await _export.ExportAsync(chosen, output, null, default);
+        var progress = new Recorder();
+        await _export.ExportAsync(chosen, output, null, default, progress);
+        Assert.Equal(ExportPhase.Saved, progress.Values.Last().Phase);
+        foreach (int number in new[] { 1, 2 })
+        {
+            var events = progress.Values.Where(v => v.JobNumber == number).ToList();
+            Assert.Contains(events, v => v.Phase == ExportPhase.Downloading && v.TotalBytes > 0);
+            Assert.Contains(events, v => v.Phase == ExportPhase.WritingZip && v.Bytes > 0 && v.Bytes <= v.TotalBytes);
+        }
         using var zip = ZipFile.OpenRead(output);
         Assert.Equal(4, zip.Entries.Count);
         Assert.Equal(2501, zip.GetEntry("01-db2/" + Path.GetFileName(latest))!.Length);

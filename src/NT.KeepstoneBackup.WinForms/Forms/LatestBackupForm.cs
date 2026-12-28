@@ -9,6 +9,8 @@ internal sealed class LatestBackupForm : Form
 {
     private readonly CheckedListBox _list = new() { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
     private readonly Label _status = new() { RightToLeft = RightToLeft.No, Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(6), AutoEllipsis = true };
+    private readonly ProgressBar _bar = new() { Dock = DockStyle.Fill };
+    private readonly Panel _meter = new() { Dock = DockStyle.Bottom, Height = 22, Padding = new Padding(8, 2, 8, 6), Visible = false };
     private readonly Button _export;
     private readonly Button _cancel;
     private CancellationTokenSource? _active;
@@ -36,7 +38,9 @@ internal sealed class LatestBackupForm : Form
         Controls.Add(_list);
         Controls.Add(new Label { Dock = DockStyle.Top, Height = 65, Padding = new Padding(8),
             Text = "Choose jobs to export. Each folder contains the latest stored backup with its original encryption. No new backup will run." });
+        _meter.Controls.Add(_bar);
         Controls.Add(_status);
+        Controls.Add(_meter);
         Controls.Add(buttons);
         _list.ItemCheck += (_, _) => BeginInvoke(UpdateSelection);
         FormClosing += (_, e) => { if (_active != null) { _active.Cancel(); e.Cancel = true; } };
@@ -66,11 +70,16 @@ internal sealed class LatestBackupForm : Form
             using var cancel = new CancellationTokenSource();
             _active = cancel;
             all.Enabled = none.Enabled = _list.Enabled = _export.Enabled = false;
-            var progress = new Progress<string>(text => { if (_active != null) _status.Text = text; });
+            ShowProgress(new(1, chosen.Count, chosen[0].Name, ExportPhase.Preparing));
+            var progress = new Progress<ExportProgress>(value =>
+            {
+                if (_active == cancel && !cancel.IsCancellationRequested) ShowProgress(value);
+            });
             try
             {
                 var exporter = new LatestBackupExport(services.Destinations, services.Runs);
-                await Task.Run(() => exporter.ExportAsync(chosen, save.FileName, progress, cancel.Token));
+                await Task.Run(() => exporter.ExportAsync(chosen, save.FileName, null, cancel.Token, progress));
+                ShowProgress(new(chosen.Count, chosen.Count, chosen[^1].Name, ExportPhase.Saved));
                 services.Audit.Add("backup.export", Path.GetFileName(save.FileName), string.Join(", ", chosen.Select(j => j.Name)));
                 Dialogs.Info(this, Localizer.T("ZIP saved") + Environment.NewLine + save.FileName);
                 _active = null;
@@ -81,8 +90,43 @@ internal sealed class LatestBackupForm : Form
             finally
             {
                 _active = null;
-                if (!IsDisposed) { all.Enabled = none.Enabled = _list.Enabled = true; UpdateSelection(); }
+                if (!IsDisposed)
+                {
+                    _meter.Visible = false;
+                    all.Enabled = none.Enabled = _list.Enabled = true;
+                    UpdateSelection();
+                    if (cancel.IsCancellationRequested) _status.Text = Localizer.T("Cancelled");
+                }
             }
         }
     }
+
+    internal void ShowProgress(ExportProgress value)
+    {
+        string phase = value.Phase switch
+        {
+            ExportPhase.Downloading => ManagerStyle.T("Downloading", "دریافت فایل"),
+            ExportPhase.Verifying => ManagerStyle.T("Verifying backup", "بررسی صحت بکاپ"),
+            ExportPhase.WritingZip => ManagerStyle.T("Writing ZIP", "نوشتن در ZIP"),
+            ExportPhase.Finalizing => ManagerStyle.T("Finalizing ZIP", "نهایی‌سازی ZIP"),
+            ExportPhase.Saved => Localizer.T("ZIP saved"),
+            _ => ManagerStyle.T("Preparing", "آماده‌سازی"),
+        };
+        bool saved = value.Phase == ExportPhase.Saved;
+        bool measurable = value.TotalBytes > 0;
+        int percent = saved ? 100 : measurable ? (int)Math.Clamp(100d * value.Bytes / value.TotalBytes, 0, 99) : 0;
+        _meter.Visible = true;
+        _bar.Style = saved || measurable ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+        _bar.Value = percent;
+        string amount = measurable ? $"  {percent}%   ·   {SizeText(value.Bytes)} / {SizeText(value.TotalBytes)}" : "";
+        _status.Text = $"{value.JobNumber}/{value.JobCount}   {value.JobName}{Environment.NewLine}{phase}{amount}   {value.FileName}";
+    }
+
+    private static string SizeText(long bytes) => bytes switch
+    {
+        >= 1073741824 => $"{bytes / 1073741824d:0.##} GiB",
+        >= 1048576 => $"{bytes / 1048576d:0.##} MiB",
+        >= 1024 => $"{bytes / 1024d:0.##} KiB",
+        _ => $"{bytes} B",
+    };
 }

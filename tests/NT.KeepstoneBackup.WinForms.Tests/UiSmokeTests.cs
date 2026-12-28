@@ -278,6 +278,11 @@ public class UiSmokeTests
             export.Show();
             Assert.Equal(2, export.Controls.OfType<CheckedListBox>().Single().CheckedItems.Count);
             Capture(export, $"export-{persian}");
+            export.ShowProgress(new(2, 2, "Web site files", Core.Engine.ExportPhase.WritingZip, null, 67108864, 104857600));
+            var bar = export.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<ProgressBar>()).Single();
+            Assert.True(bar.Visible);
+            Assert.Equal(64, bar.Value);
+            Capture(export, $"export-progress-{persian}");
         }
         finally { Localizer.SetLanguage(false); }
     });

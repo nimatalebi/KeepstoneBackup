@@ -86,13 +86,14 @@ public sealed class RestoreService(IDestinationFactory destinationFactory)
 
     /// <summary>Downloads a backup (joining volumes) and its checksum into <paramref name="work"/>.</summary>
     internal static async Task<string> DownloadBackupAsync(
-        IBackupDestination target, IReadOnlySet<string> names, string backupName, string destinationName, string work, IProgress<string>? status, CancellationToken cancellationToken)
+        IBackupDestination target, IReadOnlySet<string> names, string backupName, string destinationName, string work, IProgress<string>? status, CancellationToken cancellationToken,
+        Func<string, IProgress<long>?>? downloadProgress = null)
     {
         var local = Path.Combine(work, backupName);
         if (names.Contains(backupName))
         {
             status?.Report($"Downloading {backupName} from {destinationName}...");
-            await target.DownloadAsync(backupName, local, null, cancellationToken);
+            await target.DownloadAsync(backupName, local, downloadProgress?.Invoke(backupName), cancellationToken);
         }
         else if (names.Contains(backupName + ChunkManifest.Extension))
         {
@@ -104,7 +105,7 @@ public sealed class RestoreService(IDestinationFactory destinationFactory)
                 if (!BackupNaming.PartsOf(backupName, [chunk.Name]).Any()) throw new InvalidDataException("Unexpected backup volume name.");
                 status?.Report($"Downloading volume {chunk.Name}...");
                 var path = Path.Combine(work, chunk.Name);
-                await target.DownloadAsync(chunk.Name, path, null, ct);
+                await target.DownloadAsync(chunk.Name, path, downloadProgress?.Invoke(chunk.Name), ct);
                 return path;
             }, local, deleteChunks: true, cancellationToken);
             File.Delete(manifestPath);
